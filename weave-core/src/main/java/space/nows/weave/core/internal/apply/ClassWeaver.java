@@ -74,8 +74,12 @@ public final class ClassWeaver {
             }
             String name = field.getName();
             if (clazz.containsField(name) != null) {
-                throw new WeaveException(weave.name() + ": field '" + name + "' already exists in "
-                        + target.name);
+                if (Annotations.find(field.getAnnotationEntries(), "Unique") == null) {
+                    throw new WeaveException(weave.name() + ": field '" + name + "' already exists in "
+                            + target.name + "; use @Shadow or @Unique");
+                }
+                name = uniqueName(name);
+                renames.put(key, name);
             }
             fields.put(field, name);
         }
@@ -99,10 +103,18 @@ public final class ClassWeaver {
             } else if (method.isAbstract() || method.isNative()) {
                 throw new WeaveException(weave.name() + ": " + key + " has no body; mark it @Shadow");
             } else {
-                if (findMethod(name, method.getSignature()) != null) {
-                    throw new WeaveException(weave.name() + ": method " + key + " already exists in " + target.name);
+                boolean synthetic = method.isSynthetic();
+                if (synthetic || findMethod(name, method.getSignature()) != null) {
+                    if (!synthetic && Annotations.find(method.getAnnotationEntries(), "Unique") == null) {
+                        throw new WeaveException(weave.name() + ": method " + key + " already exists in "
+                                + target.name + "; use @Overwrite, @Shadow or @Unique");
+                    }
+                    String merged = uniqueName(name);
+                    renames.put(key, merged);
+                    methods.put(method, merged);
+                } else {
+                    methods.put(method, name);
                 }
-                methods.put(method, name);
             }
         }
 
