@@ -1,0 +1,91 @@
+package space.nows.weave.core;
+
+import space.nows.weave.core.internal.apply.ClassWeaver;
+import space.nows.weave.core.internal.model.WeaveClass;
+import space.nows.weave.core.internal.model.WeaveReader;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+public final class Weaver {
+
+    private final Map<String, List<WeaveClass>> byTarget;
+    private final ClassSource source;
+
+    private Weaver(Map<String, List<WeaveClass>> byTarget, ClassSource source) {
+        this.byTarget = byTarget;
+        this.source = source;
+    }
+
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    public Set<String> targets() {
+        return Collections.unmodifiableSet(byTarget.keySet());
+    }
+
+    public byte[] transform(String className, byte[] classBytes) {
+        return transform(className, classBytes, source);
+    }
+
+    public byte[] transform(String className, byte[] classBytes, ClassSource hierarchy) {
+        List<WeaveClass> weaves = byTarget.get(className);
+        if (weaves == null) {
+            return classBytes;
+        }
+        try {
+            return ClassWeaver.weave(className, classBytes, weaves, hierarchy);
+        } catch (WeaveException e) {
+            throw e;
+        } catch (IOException | RuntimeException e) {
+            throw new WeaveException("Failed to weave " + className + ": " + e.getMessage(), e);
+        }
+    }
+
+    public static final class Builder {
+        private final Set<String> names = new LinkedHashSet<>();
+        private ClassSource source = ClassSource.of(Thread.currentThread().getContextClassLoader());
+
+        private Builder() {
+        }
+
+        public Builder source(ClassSource classSource) {
+            source = Objects.requireNonNull(classSource, "classSource");
+            return this;
+        }
+
+        public Builder add(String weaveClassName) {
+            names.add(Objects.requireNonNull(weaveClassName, "weaveClassName"));
+            return this;
+        }
+
+        public Weaver build() {
+            Map<String, List<WeaveClass>> byTarget = new LinkedHashMap<>();
+            for (String name : names) {
+                try {
+                    byte[] bytes = source.find(name);
+                    if (bytes == null) {
+                        throw new WeaveException("Weave class not found: " + name);
+                    }
+                    WeaveClass weave = WeaveReader.read(name, bytes);
+                    byTarget.computeIfAbsent(weave.target(), key -> new ArrayList<>()).add(weave);
+                } catch (IOException e) {
+                    throw new WeaveException("Cannot read weave class " + name, e);
+                }
+            }
+            for (List<WeaveClass> weaves : byTarget.values()) {
+                weaves.sort(Comparator.comparingInt(WeaveClass::priority).thenComparing(WeaveClass::name));
+            }
+            return new Weaver(byTarget, source);
+        }
+    }
+}
