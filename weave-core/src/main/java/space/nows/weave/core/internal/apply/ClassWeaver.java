@@ -1,0 +1,224 @@
+package space.nows.weave.core.internal.apply;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.apache.bcel.Const;
+import org.apache.bcel.classfile.BootstrapMethod;
+import org.apache.bcel.classfile.ConstantValue;
+import org.apache.bcel.classfile.Field;
+import org.apache.bcel.classfile.JavaClass;
+import org.apache.bcel.classfile.Method;
+import org.apache.bcel.generic.CPInstruction;
+import org.apache.bcel.generic.ClassGen;
+import org.apache.bcel.generic.ConstantPoolGen;
+import org.apache.bcel.generic.FieldGen;
+import org.apache.bcel.generic.InstructionHandle;
+import org.apache.bcel.generic.MethodGen;
+import org.apache.bcel.generic.Type;
+import space.nows.weave.core.ClassSource;
+import space.nows.weave.core.WeaveException;
+import space.nows.weave.core.internal.frame.FrameComputer;
+import space.nows.weave.core.internal.frame.TypeResolver;
+import space.nows.weave.core.internal.model.WeaveClass;
+import space.nows.weave.core.internal.model.WeaveReader;
+
+public final class ClassWeaver {
+    private final TargetContext target;
+    private final BootstrapMethodTable bootstraps;
+
+    private final Set<String> dirty = new HashSet<>();
+    private int counter;
+
+    private ClassWeaver(TargetContext target) {
+        this.target = target;
+        this.bootstraps = new BootstrapMethodTable(target.clazz);
+    }
+
+    public static byte[] weave(String className, byte[] classBytes, List<WeaveClass> weaves,
+                               ClassSource hierarchy) throws IOException {
+        JavaClass original = WeaveReader.parse(className, classBytes);
+        if (original.isInterface()) {
+            throw new WeaveException(className + ": weaving into an interface is not supported");
+        }
+        ClassWeaver weaver = new ClassWeaver(new TargetContext(className, new ClassGen(original)));
+        for (WeaveClass weave : weaves) {
+            weaver.merge(weave);
+        }
+        return weaver.finish(hierarchy);
+    }
+
+    private void merge(WeaveClass weave) throws IOException {
+        JavaClass source = WeaveReader.parse(weave.name(), weave.bytes());
+        ClassGen clazz = target.clazz;
+        checkSuperclass(weave, source);
+        if (source.getMajor() > clazz.getMajor()) {
+            checkOldTarget(weave, source);
+        }
+
+        Map<String, String> renames = new HashMap<>();
+        Map<Field, String> fields = new LinkedHashMap<>();
+        Map<Method, String> methods = new LinkedHashMap<>();
+
+        for (Field field : source.getFields()) {
+            String key = field.getName() + field.getSignature();
+            String name = field.getName();
+            if (clazz.containsField(name) != null) {
+                throw new WeaveException(weave.name() + ": field '" + name + "' already exists in "
+                        + target.name);
+            }
+            fields.put(field, name);
+        }
+
+        for (Method method : source.getMethods()) {
+            String name = method.getName();
+            if (name.equals(Const.CONSTRUCTOR_NAME)) {
+                checkTrivialConstructor(weave, method);
+                continue;
+            }
+            if (name.equals(Const.STATIC_INITIALIZER_NAME)) {
+                throw new WeaveException(weave.name() + ": static initializers are not supported in weaves");
+            }
+
+            if ((method.getAccessFlags() & Const.ACC_BRIDGE) != 0) {
+                continue;
+            }
+            String key = name + method.getSignature();
+            if (method.isAbstract() || method.isNative()) {
+                throw new WeaveException(weave.name() + ": " + key + " has no body; mark it @Shadow");
+            } else {
+                if (findMethod(name, method.getSignature()) != null) {
+                    throw new WeaveException(weave.name() + ": method " + key + " already exists in " + target.name);
+                }
+                methods.put(method, name);
+            }
+        }
+
+        BootstrapMethod[] sourceBootstraps = BootstrapMethodTable.of(source.getAttributes());
+        ConstantImporter importer = new ConstantImporter(source.getConstantPool(), target.pool,
+                weave.name().replace('.', '/'), target.name.replace('.', '/'), renames, bootstraps, sourceBootstraps);
+
+        for (Map.Entry<Field, String> entry : fields.entrySet()) {
+            addField(source, entry.getKey(), entry.getValue(), importer);
+        }
+        for (Map.Entry<Method, String> entry : methods.entrySet()) {
+            MethodGen copy = transplant(source, entry.getKey(), entry.getValue(), importer);
+            clazz.addMethod(copy.getMethod());
+            dirty.add(copy.getName() + copy.getSignature());
+        }
+        for (String name : source.getInterfaceNames()) {
+            clazz.addInterface(name);
+        }
+    }
+
+    private MethodGen transplant(JavaClass source, Method method, String name, ConstantImporter importer) {
+        ConstantPoolGen sourcePool =
+                new ConstantPoolGen(source.getConstantPool());
+        MethodGen copy = new MethodGen(method, source.getClassName(), sourcePool);
+        copy.removeLocalVariables();
+        copy.removeLineNumbers();
+        copy.removeCodeAttributes();
+        copy.removeAttributes();
+        copy.removeAnnotationEntries();
+        if (copy.getInstructionList() != null) {
+            for (InstructionHandle handle : copy.getInstructionList()) {
+                if (handle.getInstruction() instanceof CPInstruction) {
+                    CPInstruction instruction = (CPInstruction) handle.getInstruction();
+                    instruction.setIndex(importer.copy(instruction.getIndex()));
+                }
+            }
+        }
+        String descriptor = importer.remapDescriptor(method.getSignature());
+        copy.setArgumentTypes(Type.getArgumentTypes(descriptor));
+        copy.setReturnType(Type.getReturnType(descriptor));
+        copy.setName(name);
+        copy.setClassName(target.name);
+        copy.setConstantPool(target.pool);
+        return copy;
+    }
+
+    private void addField(JavaClass source, Field field, String name, ConstantImporter importer) {
+        Type type =
+                Type.getType(importer.remapDescriptor(field.getSignature()));
+        FieldGen copy = new FieldGen(field.getAccessFlags(), type, name, target.pool);
+        if (field.getConstantValue() != null) {
+            int index = importer.copy(field.getConstantValue().getConstantValueIndex());
+            copy.addAttribute(new ConstantValue(
+                    target.pool.addUtf8("ConstantValue"), 2, index, target.pool.getConstantPool()));
+        }
+        target.clazz.addField(copy.getField());
+    }
+
+    private byte[] finish(ClassSource hierarchy) throws IOException {
+        bootstraps.writeTo(target.clazz);
+        TypeResolver types = new TypeResolver(hierarchy, target.name, target.clazz.getSuperclassName());
+        for (Method method : target.clazz.getMethods()) {
+            if (dirty.contains(method.getName() + method.getSignature()) && method.getCode() != null) {
+                MethodGen generated = new MethodGen(method, target.name, target.pool);
+                if (target.clazz.getMajor() >= Const.MAJOR_1_6) {
+                    target.clazz.replaceMethod(method, FrameComputer.compute(generated, target.clazz, types));
+                } else {
+                    generated.setMaxStack();
+                    target.clazz.replaceMethod(method, generated.getMethod());
+                }
+            }
+        }
+        return target.clazz.getJavaClass().getBytes();
+    }
+
+    private void checkSuperclass(WeaveClass weave, JavaClass source) {
+        String parent = source.getSuperclassName();
+        if (!parent.equals("java.lang.Object") && !parent.equals(target.clazz.getSuperclassName())) {
+            throw new WeaveException(weave.name() + " extends " + parent + ", but " + target.name
+                    + " extends " + target.clazz.getSuperclassName());
+        }
+    }
+
+    private void checkOldTarget(WeaveClass weave, JavaClass source) {
+        boolean dynamic = BootstrapMethodTable.of(source.getAttributes()).length > 0;
+        if (dynamic && target.clazz.getMajor() < Const.MAJOR_1_7) {
+            throw new WeaveException(weave.name() + " uses invokedynamic but " + target.name
+                    + " is older than Java 7");
+        }
+    }
+
+    private String uniqueName(String name) {
+        String candidate;
+        do {
+            candidate = "weave$" + counter++ + "$" + name.replace("weave$", "");
+        } while (target.clazz.containsField(candidate) != null || hasMethodNamed(candidate));
+        return candidate;
+    }
+
+    private boolean hasMethodNamed(String name) {
+        for (Method method : target.clazz.getMethods()) {
+            if (method.getName().equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Method findMethod(String name, String descriptor) {
+        for (Method method : target.clazz.getMethods()) {
+            if (method.getName().equals(name) && method.getSignature().equals(descriptor)) {
+                return method;
+            }
+        }
+        return null;
+    }
+
+    private static void checkTrivialConstructor(WeaveClass weave, Method constructor) {
+        byte[] code = constructor.getCode().getCode();
+        boolean trivial = code.length == 5 && code[0] == (byte) Const.ALOAD_0
+                && code[1] == (byte) Const.INVOKESPECIAL && code[4] == (byte) Const.RETURN;
+        if (!trivial) {
+            throw new WeaveException(weave.name() + ": constructors and instance field initializers are not "
+                    + "supported; inject into the target's constructor instead");
+        }
+    }
+}
