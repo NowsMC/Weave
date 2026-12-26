@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>space.nows</groupId>
+  <artifactId>weave-parent</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <name>Weave</name>
+  <description>Independent JVM bytecode weaving framework built on Apache Commons BCEL</description>
+  <url>https://nows.space/</url>
+  <inceptionYear>2026</inceptionYear>
+
+  <organization>
+    <name>Nows</name>
+    <url>https://nows.space/</url>
+  </organization>
+
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
+  <developers>
+    <developer>
+      <id>tamkungz</id>
+      <name>TamKungZ_</name>
+      <email>dev@tamkungz.me</email>
+      <organization>Nows</organization>
+      <organizationUrl>https://nows.space/</organizationUrl>
+      <roles>
+        <role>developer</role>
+      </roles>
+    </developer>
+  </developers>
+
+  <scm>
+    <connection>scm:git:https://github.com/NowsMC/Weave.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/NowsMC/Weave.git</developerConnection>
+    <tag>HEAD</tag>
+    <url>https://github.com/NowsMC/Weave</url>
+  </scm>
+
+  <properties>
+  </properties>
+
+  <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <resource>
+        <directory>${project.basedir}/..</directory>
+        <targetPath>META-INF</targetPath>
+        <includes>
+          <include>LICENSE</include>
+          <include>NOTICE</include>
+        </includes>
+      </resource>
+    </resources>
+  </build>
+
+</project>
