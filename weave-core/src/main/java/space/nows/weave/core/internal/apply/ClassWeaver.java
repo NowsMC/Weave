@@ -1,6 +1,7 @@
 package space.nows.weave.core.internal.apply;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -16,6 +17,7 @@ import org.apache.bcel.classfile.JavaClass;
 import org.apache.bcel.classfile.Method;
 import org.apache.bcel.generic.CPInstruction;
 import org.apache.bcel.generic.ClassGen;
+import org.apache.bcel.generic.CodeExceptionGen;
 import org.apache.bcel.generic.ConstantPoolGen;
 import org.apache.bcel.generic.FieldGen;
 import org.apache.bcel.generic.InstructionHandle;
@@ -34,6 +36,7 @@ public final class ClassWeaver {
     private final BootstrapMethodTable bootstraps;
 
     private final Set<String> dirty = new HashSet<>();
+    private final Set<String> overwritten = new HashSet<>();
     private int counter;
 
     private ClassWeaver(TargetContext target) {
@@ -65,6 +68,7 @@ public final class ClassWeaver {
         Map<String, String> renames = new HashMap<>();
         Map<Field, String> fields = new LinkedHashMap<>();
         Map<Method, String> methods = new LinkedHashMap<>();
+        List<Method> overwrites = new ArrayList<>();
 
         for (Field field : source.getFields()) {
             String key = field.getName() + field.getSignature();
@@ -100,6 +104,8 @@ public final class ClassWeaver {
             String key = name + method.getSignature();
             if (Annotations.find(method.getAnnotationEntries(), "Shadow") != null) {
                 checkShadow(weave, findMethod(name, method.getSignature()), method);
+            } else if (Annotations.find(method.getAnnotationEntries(), "Overwrite") != null) {
+                overwrites.add(method);
             } else if (method.isAbstract() || method.isNative()) {
                 throw new WeaveException(weave.name() + ": " + key + " has no body; mark it @Shadow");
             } else {
@@ -130,9 +136,42 @@ public final class ClassWeaver {
             clazz.addMethod(copy.getMethod());
             dirty.add(copy.getName() + copy.getSignature());
         }
+        for (Method method : overwrites) {
+            overwrite(weave, source, method, importer);
+        }
         for (String name : source.getInterfaceNames()) {
             clazz.addInterface(name);
         }
+    }
+
+    private void overwrite(WeaveClass weave, JavaClass source, Method method, ConstantImporter importer) {
+        String descriptor = importer.remapDescriptor(method.getSignature());
+        Method existing = findMethod(method.getName(), descriptor);
+        String key = method.getName() + descriptor;
+        if (existing == null || existing.isStatic() != method.isStatic()) {
+            throw new WeaveException(weave.name() + ": @Overwrite " + key + " has no matching "
+                    + (method.isStatic() ? "static" : "instance") + " method in " + target.name);
+        }
+        if (!overwritten.add(key)) {
+            throw new WeaveException(weave.name() + ": " + target.name + "." + key + " is already overwritten");
+        }
+        MethodGen copy = transplant(source, method, method.getName(), importer);
+        copy.setAccessFlags(existing.getAccessFlags());
+
+        MethodGen result = new MethodGen(existing, target.name, target.pool);
+        result.setInstructionList(copy.getInstructionList());
+        result.removeExceptionHandlers();
+        for (CodeExceptionGen handler : copy.getExceptionHandlers()) {
+            result.addExceptionHandler(handler.getStartPC(), handler.getEndPC(), handler.getHandlerPC(),
+                    handler.getCatchType());
+        }
+        result.removeLocalVariables();
+        result.removeLineNumbers();
+        result.removeCodeAttributes();
+        result.setMaxLocals(copy.getMaxLocals());
+        result.setMaxStack(copy.getMaxStack());
+        target.clazz.replaceMethod(existing, result.getMethod());
+        dirty.add(key);
     }
 
     private MethodGen transplant(JavaClass source, Method method, String name, ConstantImporter importer) {
