@@ -49,6 +49,7 @@
 
   <modules>
     <module>weave-api</module>
+    <module>weave-core</module>
   </modules>
 
   <properties>
@@ -56,6 +57,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.build.outputTimestamp>2026-12-28T00:00:00Z</project.build.outputTimestamp>
 
+    <bcel.version>6.14.1</bcel.version>
 
     <maven-clean-plugin.version>3.4.0</maven-clean-plugin.version>
     <maven-resources-plugin.version>3.3.1</maven-resources-plugin.version>
@@ -78,6 +80,16 @@
         <groupId>space.nows</groupId>
         <artifactId>weave-api</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>space.nows</groupId>
+        <artifactId>weave-core</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.bcel</groupId>
+        <artifactId>bcel</artifactId>
+        <version>${bcel.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
