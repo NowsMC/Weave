@@ -4,10 +4,15 @@ import space.nows.weave.core.internal.apply.ClassWeaver;
 import space.nows.weave.core.internal.model.WeaveClass;
 import space.nows.weave.core.internal.model.WeaveReader;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -16,6 +21,7 @@ import java.util.Objects;
 import java.util.Set;
 
 public final class Weaver {
+    public static final String INDEX_RESOURCE = "META-INF/weaves";
 
     private final Map<String, List<WeaveClass>> byTarget;
     private final ClassSource source;
@@ -65,6 +71,26 @@ public final class Weaver {
 
         public Builder add(String weaveClassName) {
             names.add(Objects.requireNonNull(weaveClassName, "weaveClassName"));
+            return this;
+        }
+
+        public Builder discover(ClassLoader loader) {
+            try {
+                Enumeration<URL> indexes = loader.getResources(INDEX_RESOURCE);
+                while (indexes.hasMoreElements()) {
+                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                            indexes.nextElement().openStream(), StandardCharsets.UTF_8))) {
+                        for (String line = reader.readLine(); line != null; line = reader.readLine()) {
+                            String name = line.split("#", 2)[0].trim();
+                            if (!name.isEmpty()) {
+                                names.add(name);
+                            }
+                        }
+                    }
+                }
+            } catch (IOException e) {
+                throw new WeaveException("Cannot read " + INDEX_RESOURCE, e);
+            }
             return this;
         }
 
