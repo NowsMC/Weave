@@ -11,6 +11,7 @@ import org.apache.bcel.Const;
 import org.apache.bcel.classfile.BootstrapMethod;
 import org.apache.bcel.classfile.ConstantValue;
 import org.apache.bcel.classfile.Field;
+import org.apache.bcel.classfile.FieldOrMethod;
 import org.apache.bcel.classfile.JavaClass;
 import org.apache.bcel.classfile.Method;
 import org.apache.bcel.generic.CPInstruction;
@@ -24,6 +25,7 @@ import space.nows.weave.core.ClassSource;
 import space.nows.weave.core.WeaveException;
 import space.nows.weave.core.internal.frame.FrameComputer;
 import space.nows.weave.core.internal.frame.TypeResolver;
+import space.nows.weave.core.internal.model.Annotations;
 import space.nows.weave.core.internal.model.WeaveClass;
 import space.nows.weave.core.internal.model.WeaveReader;
 
@@ -66,6 +68,10 @@ public final class ClassWeaver {
 
         for (Field field : source.getFields()) {
             String key = field.getName() + field.getSignature();
+            if (Annotations.find(field.getAnnotationEntries(), "Shadow") != null) {
+                checkShadow(weave, find(clazz.getFields(), field), field);
+                continue;
+            }
             String name = field.getName();
             if (clazz.containsField(name) != null) {
                 throw new WeaveException(weave.name() + ": field '" + name + "' already exists in "
@@ -88,7 +94,9 @@ public final class ClassWeaver {
                 continue;
             }
             String key = name + method.getSignature();
-            if (method.isAbstract() || method.isNative()) {
+            if (Annotations.find(method.getAnnotationEntries(), "Shadow") != null) {
+                checkShadow(weave, findMethod(name, method.getSignature()), method);
+            } else if (method.isAbstract() || method.isNative()) {
                 throw new WeaveException(weave.name() + ": " + key + " has no body; mark it @Shadow");
             } else {
                 if (findMethod(name, method.getSignature()) != null) {
@@ -210,6 +218,23 @@ public final class ClassWeaver {
             }
         }
         return null;
+    }
+
+    private static Field find(Field[] fields, Field wanted) {
+        for (Field field : fields) {
+            if (field.getName().equals(wanted.getName()) && field.getSignature().equals(wanted.getSignature())) {
+                return field;
+            }
+        }
+        return null;
+    }
+
+    private void checkShadow(WeaveClass weave, FieldOrMethod actual,
+                             FieldOrMethod declared) {
+        if (actual == null || actual.isStatic() != declared.isStatic()) {
+            throw new WeaveException(weave.name() + ": @Shadow " + declared.getName() + " " + declared.getSignature()
+                    + " does not match any member of " + target.name);
+        }
     }
 
     private static void checkTrivialConstructor(WeaveClass weave, Method constructor) {
