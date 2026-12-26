@@ -1,0 +1,34 @@
+package space.nows.weave;
+
+import java.lang.annotation.Documented;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+@Documented
+@Retention(RetentionPolicy.CLASS)
+@Target({})
+public @interface At {
+    enum Value {
+        HEAD,
+
+        RETURN,
+
+        TAIL,
+
+        INVOKE,
+
+        FIELD
+    }
+
+    enum Shift { BEFORE, AFTER }
+
+    Value value();
+
+    String target() default "";
+
+    int ordinal() default -1;
+
+    Shift shift() default Shift.BEFORE;
+}
