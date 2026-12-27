@@ -246,6 +246,9 @@ public final class ClassWeaver {
                     case INJECT:
                         InjectApplier.apply(target, handler, code);
                         break;
+                    case MODIFY_ARG:
+                        ModifyApplier.argument(target, handler, code);
+                        break;
                     default:
                         RedirectApplier.apply(target, handler, code, redirected);
                 }

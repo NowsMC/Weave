@@ -8,6 +8,7 @@ import space.nows.weave.core.internal.model.WeaveClass;
 final class Handler {
     enum Kind {
         INJECT("Inject"),
+        MODIFY_ARG("ModifyArg"),
         REDIRECT("Redirect");
 
         final String annotation;
