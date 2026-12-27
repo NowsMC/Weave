@@ -12,9 +12,17 @@ public final class WeaveAgent {
     }
 
     public static void premain(String arguments, Instrumentation instrumentation) {
-        boolean strict = "strict".equals(arguments);
+        boolean strict = false;
+        for (String option : (arguments == null ? "" : arguments).split(",")) {
+            if (option.equals("strict")) {
+                strict = true;
+            } else if (!option.isEmpty()) {
+                throw new IllegalArgumentException("Unknown Weave agent option: " + option);
+            }
+        }
         ClassLoader system = ClassLoader.getSystemClassLoader();
-        Weaver weaver = Weaver.builder().source(ClassSource.of(system)).discover(system).build();
+        Weaver.Builder builder = Weaver.builder().source(ClassSource.of(system)).discover(system);
+        Weaver weaver = builder.build();
         if (!weaver.targets().isEmpty()) {
             instrumentation.addTransformer(new Transformer(weaver, strict));
         }
