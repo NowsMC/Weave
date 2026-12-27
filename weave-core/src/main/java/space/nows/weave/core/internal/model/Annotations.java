@@ -2,10 +2,14 @@ package space.nows.weave.core.internal.model;
 
 import org.apache.bcel.classfile.AnnotationElementValue;
 import org.apache.bcel.classfile.AnnotationEntry;
+import org.apache.bcel.classfile.ArrayElementValue;
 import org.apache.bcel.classfile.ClassElementValue;
 import org.apache.bcel.classfile.ElementValue;
 import org.apache.bcel.classfile.ElementValuePair;
 import org.apache.bcel.classfile.EnumElementValue;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public final class Annotations {
     private static final String PREFIX = "Lspace/nows/weave/";
@@ -63,6 +67,17 @@ public final class Annotations {
         return descriptor.startsWith("L")
                 ? descriptor.substring(1, descriptor.length() - 1).replace('/', '.')
                 : null;
+    }
+
+    public List<String> strings(String name) {
+        List<String> result = new ArrayList<>();
+        ElementValue value = value(name);
+        if (value instanceof ArrayElementValue) {
+            for (ElementValue element : ((ArrayElementValue) value).getElementValuesArray()) {
+                result.add(element.stringifyValue());
+            }
+        }
+        return result;
     }
 
     public Annotations nested(String name) {
