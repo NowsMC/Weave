@@ -1,0 +1,78 @@
+package space.nows.weave.core;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class WeaverTest {
+    private static final String FIXTURES = "space.nows.weave.core.fixture.";
+    private static final String PLAYER = FIXTURES + "Player";
+
+    private final ClassSource source = ClassSource.of(WeaverTest.class.getClassLoader());
+
+    private final class Woven extends ClassLoader {
+        private final Weaver weaver;
+
+        Woven(Weaver weaver) {
+            super(WeaverTest.class.getClassLoader());
+            this.weaver = weaver;
+        }
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            if (!name.equals(PLAYER)) {
+                return super.loadClass(name, resolve);
+            }
+            Class<?> loaded = findLoadedClass(name);
+            if (loaded != null) {
+                return loaded;
+            }
+            try {
+                byte[] bytes = weaver.transform(name, source.find(name));
+                return defineClass(name, bytes, 0, bytes.length);
+            } catch (IOException e) {
+                throw new ClassNotFoundException(name, e);
+            }
+        }
+    }
+
+    private Object player(String... weaves) throws Exception {
+        Weaver.Builder builder = Weaver.builder().source(source);
+        for (String weave : weaves) {
+            builder.add(FIXTURES + weave);
+        }
+        return new Woven(builder.build()).loadClass(PLAYER).getConstructor().newInstance();
+    }
+
+    private static Object call(Object target, String name, Object... arguments) throws Exception {
+        for (java.lang.reflect.Method method : target.getClass().getMethods()) {
+            if (method.getName().equals(name)) {
+                try {
+                    return method.invoke(target, arguments);
+                } catch (InvocationTargetException e) {
+                    throw new AssertionError(e.getCause());
+                }
+            }
+        }
+        throw new NoSuchMethodException(name);
+    }
+
+    private static List<?> log(Object player) throws Exception {
+        return (List<?>) player.getClass().getField("log").get(player);
+    }
+
+    @Test
+    void injectsAtHeadReturnAndTail() throws Exception {
+        Object player = player("InjectWeave");
+        assertEquals(15, call(player, "damage", 5));
+        assertEquals(15, call(player, "damage", -1));
+        assertEquals(15, call(player, "damage", 5000));
+        assertEquals(Arrays.asList("created Steve", "damage 5 -> 15", "damage -1 -> 15"), log(player));
+        assertEquals(19L, call(player, "sum", 4L, 2.5d));
+    }
+}
