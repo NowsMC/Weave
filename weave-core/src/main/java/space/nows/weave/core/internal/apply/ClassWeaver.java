@@ -261,7 +261,7 @@ public final class ClassWeaver {
             }
         }
         if (found == null || found.getCode() == null) {
-            throw handler.error("no method with a body matches '" + selector + "'");
+            throw handler.error("no method with a body matches '" + selector + "'; candidates: " + candidates(name));
         }
         String key = found.getName() + found.getSignature();
         Code code = edited.get(key);
@@ -271,6 +271,19 @@ public final class ClassWeaver {
             originals.put(key, found);
         }
         return code;
+    }
+
+    private String candidates(String name) {
+        List<String> same = new ArrayList<>();
+        List<String> all = new ArrayList<>();
+        for (Method method : target.clazz.getMethods()) {
+            String signature = method.getName() + method.getSignature();
+            all.add(signature);
+            if (method.getName().equalsIgnoreCase(name)) {
+                same.add(signature);
+            }
+        }
+        return String.join(", ", same.isEmpty() ? all : same);
     }
 
     private static void removeDebugTables(MethodGen method) {
