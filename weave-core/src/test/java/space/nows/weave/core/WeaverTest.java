@@ -1,6 +1,7 @@
 package space.nows.weave.core;
 
 import org.junit.jupiter.api.Test;
+import space.nows.weave.core.fixture.Greeter;
 
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
@@ -83,5 +84,19 @@ class WeaverTest {
         call(player, "greet", "Alex");
         call(player, "greet", "nobody");
         assertEquals(Arrays.asList("hello Alex", "after greet"), log(player));
+    }
+
+    @Test
+    void mergesMembersInterfacesLambdasOverwritesAndRedirects() throws Exception {
+        Object player = player("MemberWeave");
+        Greeter greeter = (Greeter) player;
+        assertEquals("I am Steve #1", greeter.greeting());
+        assertEquals("I am Steve #2", greeter.greeting());
+        assertEquals(7, call(player, "twice", 3));
+        assertEquals("STEVE! Steve", call(player, "describe", 0));
+        assertEquals("full", call(player, "describe", 1));
+        assertEquals("big99", call(player, "describe", 9));
+        call(player, "greet", "Alex");
+        assertEquals(Arrays.asList("hello Alex!"), log(player));
     }
 }
