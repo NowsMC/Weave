@@ -50,6 +50,7 @@
   <modules>
     <module>weave-api</module>
     <module>weave-core</module>
+    <module>weave-agent</module>
   </modules>
 
   <properties>
