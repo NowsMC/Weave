@@ -13,7 +13,9 @@ import space.nows.weave.core.internal.model.Annotations;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 final class Points {
     private Points() {
@@ -49,6 +51,24 @@ final class Points {
             return found;
         }
         return ordinal < found.size() ? Collections.singletonList(found.get(ordinal)) : Collections.emptyList();
+    }
+
+    static String describe(Code code, Annotations at, ConstantPoolGen pool) {
+        String kind = at.enumName("value", "");
+        Set<String> found = new LinkedHashSet<>();
+        for (InstructionHandle handle : code.original) {
+            Instruction instruction = handle.getInstruction();
+            if (kind.equals("INVOKE") && instruction instanceof InvokeInstruction
+                    && instruction.getOpcode() != Const.INVOKEDYNAMIC) {
+                InvokeInstruction invoke = (InvokeInstruction) instruction;
+                found.add(invoke.getReferenceType(pool) + "." + invoke.getMethodName(pool) + invoke.getSignature(pool));
+            } else if (kind.equals("FIELD") && instruction instanceof FieldInstruction) {
+                FieldInstruction field = (FieldInstruction) instruction;
+                found.add(field.getReferenceType(pool) + "." + field.getFieldName(pool) + ":"
+                        + field.getSignature(pool));
+            }
+        }
+        return found.isEmpty() ? "" : "; " + kind + " candidates: " + String.join(", ", found);
     }
 
     private static boolean matches(Instruction instruction, String kind, MemberSelector selector,

@@ -27,7 +27,7 @@ final class RedirectApplier {
             throw handler.error("@Redirect needs @At INVOKE or FIELD");
         }
         List<InstructionHandle> points = Points.find(code, at, target.pool);
-        handler.checkRequired(points.size());
+        handler.checkRequired(points.size(), Points.describe(code, at, target.pool));
 
         if (code.method.isStatic() && !handler.method.isStatic()) {
             throw handler.error("handler must be static because the target method is");

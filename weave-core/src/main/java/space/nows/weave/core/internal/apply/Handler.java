@@ -29,9 +29,13 @@ final class Handler {
     }
 
     void checkRequired(int matches) {
+        checkRequired(matches, "");
+    }
+
+    void checkRequired(int matches, String hint) {
         int required = annotation.integer("require", 1);
         if (matches < required) {
-            throw error("expected at least " + required + " injection point(s), found " + matches);
+            throw error("expected at least " + required + " injection point(s), found " + matches + hint);
         }
     }
 }

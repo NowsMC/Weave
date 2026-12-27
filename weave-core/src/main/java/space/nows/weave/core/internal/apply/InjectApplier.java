@@ -31,7 +31,7 @@ final class InjectApplier {
         boolean passArguments = checkSignature(handler, code, new ObjectType(callbackClass));
 
         List<InstructionHandle> points = Points.find(code, at, target.pool);
-        handler.checkRequired(points.size());
+        handler.checkRequired(points.size(), Points.describe(code, at, target.pool));
 
         String kind = at.enumName("value", "");
         boolean after = at.enumName("shift", "BEFORE").equals("AFTER");
