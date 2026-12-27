@@ -108,4 +108,13 @@ class WeaverTest {
         assertEquals(Arrays.asList("hello Alex!", "after greet"), log(player));
         assertEquals("small20", call(player, "describe", 2).toString().replace("99", "20"));
     }
+
+    @Test
+    void handlesConstructorsStaticTargetsAndStackedInjectors() throws Exception {
+        Object player = player("EdgeWeave");
+        assertEquals(-1, call(player, "twice", 0));
+        assertEquals(-2, call(player, "twice", 1));
+        assertEquals(8, call(player, "twice", 4));
+        assertEquals("small20", call(player, "describe", 2));
+    }
 }

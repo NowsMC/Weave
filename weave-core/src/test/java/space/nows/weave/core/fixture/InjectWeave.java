@@ -51,4 +51,12 @@ public abstract class InjectWeave {
     private void created(String name, CallbackInfo callback) {
         log.add("created " + name);
     }
+
+    @Inject(method = "describe", at = @At(At.Value.HEAD))
+    private void trace(CallbackInfoReturnable<String> callback) {
+    }
+
+    @Inject(method = "describe", at = @At(At.Value.HEAD))
+    private void unused(int kind, CallbackInfoReturnable<String> callback) {
+    }
 }
