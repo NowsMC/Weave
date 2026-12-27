@@ -8,6 +8,8 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -25,10 +27,12 @@ public final class Weaver {
 
     private final Map<String, List<WeaveClass>> byTarget;
     private final ClassSource source;
+    private final Path export;
 
-    private Weaver(Map<String, List<WeaveClass>> byTarget, ClassSource source) {
+    private Weaver(Map<String, List<WeaveClass>> byTarget, ClassSource source, Path export) {
         this.byTarget = byTarget;
         this.source = source;
+        this.export = export;
     }
 
     public static Builder builder() {
@@ -49,7 +53,13 @@ public final class Weaver {
             return classBytes;
         }
         try {
-            return ClassWeaver.weave(className, classBytes, weaves, hierarchy);
+            byte[] result = ClassWeaver.weave(className, classBytes, weaves, hierarchy);
+            if (export != null) {
+                Path file = export.resolve(className.replace('.', '/') + ".class");
+                Files.createDirectories(file.getParent());
+                Files.write(file, result);
+            }
+            return result;
         } catch (WeaveException e) {
             throw e;
         } catch (IOException | RuntimeException e) {
@@ -61,11 +71,18 @@ public final class Weaver {
         private final Set<String> names = new LinkedHashSet<>();
         private ClassSource source = ClassSource.of(Thread.currentThread().getContextClassLoader());
 
+        private Path export;
+
         private Builder() {
         }
 
         public Builder source(ClassSource classSource) {
             source = Objects.requireNonNull(classSource, "classSource");
+            return this;
+        }
+
+        public Builder exportTo(Path directory) {
+            export = Objects.requireNonNull(directory, "directory");
             return this;
         }
 
@@ -111,7 +128,7 @@ public final class Weaver {
             for (List<WeaveClass> weaves : byTarget.values()) {
                 weaves.sort(Comparator.comparingInt(WeaveClass::priority).thenComparing(WeaveClass::name));
             }
-            return new Weaver(byTarget, source);
+            return new Weaver(byTarget, source, export);
         }
     }
 }
