@@ -1,0 +1,47 @@
+package space.nows.weave.core.internal.apply;
+
+import org.apache.bcel.generic.BranchInstruction;
+import org.apache.bcel.generic.CodeExceptionGen;
+import org.apache.bcel.generic.InstructionHandle;
+import org.apache.bcel.generic.InstructionList;
+import org.apache.bcel.generic.InstructionTargeter;
+import org.apache.bcel.generic.LineNumberGen;
+import org.apache.bcel.generic.MethodGen;
+import org.apache.bcel.generic.Type;
+
+final class Code {
+    final MethodGen method;
+    final InstructionList instructions;
+
+    final InstructionHandle[] original;
+    private int nextLocal;
+
+    Code(MethodGen method) {
+        this.method = method;
+        this.instructions = method.getInstructionList();
+        this.original = instructions.getInstructionHandles();
+        this.nextLocal = method.getMaxLocals();
+    }
+
+    int newLocal(Type type) {
+        int slot = nextLocal;
+        nextLocal += type.getSize();
+        method.setMaxLocals(nextLocal);
+        return slot;
+    }
+
+    void insertBefore(InstructionHandle at, InstructionList block) {
+        InstructionTargeter[] targeters = at.hasTargeters() ? at.getTargeters().clone() : new InstructionTargeter[0];
+        InstructionHandle start = instructions.insert(at, block);
+        for (InstructionTargeter targeter : targeters) {
+            if (targeter instanceof BranchInstruction || targeter instanceof LineNumberGen) {
+                targeter.updateTarget(at, start);
+            } else if (targeter instanceof CodeExceptionGen) {
+                CodeExceptionGen handler = (CodeExceptionGen) targeter;
+                if (handler.getHandlerPC() == at) {
+                    handler.setHandlerPC(start);
+                }
+            }
+        }
+    }
+}
