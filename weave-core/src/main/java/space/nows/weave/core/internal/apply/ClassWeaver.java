@@ -36,6 +36,7 @@ public final class ClassWeaver {
     private final TargetContext target;
     private final BootstrapMethodTable bootstraps;
     private final List<Handler> injects = new ArrayList<>();
+    private final List<Handler> redirects = new ArrayList<>();
 
     private final Set<String> dirty = new HashSet<>();
     private final Set<String> overwritten = new HashSet<>();
@@ -106,15 +107,17 @@ public final class ClassWeaver {
             }
             String key = name + method.getSignature();
             Annotations inject = Annotations.find(method.getAnnotationEntries(), "Inject");
+            Annotations redirect = Annotations.find(method.getAnnotationEntries(), "Redirect");
             if (Annotations.find(method.getAnnotationEntries(), "Shadow") != null) {
                 checkShadow(weave, findMethod(name, method.getSignature()), method);
             } else if (Annotations.find(method.getAnnotationEntries(), "Overwrite") != null) {
                 overwrites.add(method);
-            } else if (inject != null) {
+            } else if (inject != null || redirect != null) {
                 String merged = uniqueName(name);
                 renames.put(key, merged);
                 methods.put(method, merged);
-                injects.add(new Handler(weave, method, merged, inject));
+                (inject != null ? injects : redirects)
+                        .add(new Handler(weave, method, merged, inject != null ? inject : redirect));
             } else if (method.isAbstract() || method.isNative()) {
                 throw new WeaveException(weave.name() + ": " + key + " has no body; mark it @Shadow");
             } else {
@@ -224,8 +227,12 @@ public final class ClassWeaver {
     private void applyHandlers() {
         Map<String, Code> edited = new LinkedHashMap<>();
         Map<String, Method> originals = new HashMap<>();
+        Set<InstructionHandle> redirected = new HashSet<>();
         for (Handler handler : injects) {
             InjectApplier.apply(target, handler, edit(handler, edited, originals));
+        }
+        for (Handler handler : redirects) {
+            RedirectApplier.apply(target, handler, edit(handler, edited, originals), redirected);
         }
         for (Map.Entry<String, Code> entry : edited.entrySet()) {
             MethodGen method = entry.getValue().method;
