@@ -15,9 +15,11 @@ import org.apache.bcel.generic.MethodGen;
 import org.apache.bcel.generic.NEW;
 import org.apache.bcel.generic.ReturnInstruction;
 import org.apache.bcel.generic.TargetLostException;
+import org.apache.bcel.generic.Type;
 import space.nows.weave.core.WeaveException;
 import space.nows.weave.core.internal.model.WeaveClass;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -55,6 +57,15 @@ final class Initializers {
         if (code.getLength() > 1) {
             out.add(new Block(code, constructor.getMaxLocals()));
         }
+    }
+
+    static void collectStatic(MethodGen initializer, List<Block> out) {
+        if (initializer.getExceptionHandlers().length > 0) {
+            throw new WeaveException("try blocks are not supported in weave static initializers");
+        }
+        InstructionList code = initializer.getInstructionList();
+        replaceReturns(code);
+        out.add(new Block(code, initializer.getMaxLocals()));
     }
 
     private static void replaceReturns(InstructionList code) {
@@ -97,6 +108,9 @@ final class Initializers {
                 }
             }
         }
+        if (!staticBlocks.isEmpty()) {
+            staticInitializer(target, staticBlocks, dirty);
+        }
     }
 
     private static void constructor(TargetContext target, Method method, List<Block> blocks, Set<String> dirty) {
@@ -129,6 +143,48 @@ final class Initializers {
             }
         }
         return null;
+    }
+
+    private static void staticInitializer(TargetContext target, List<Block> blocks, Set<String> dirty) {
+        Method existing = null;
+        for (Method method : target.clazz.getMethods()) {
+            if (method.getName().equals(Const.STATIC_INITIALIZER_NAME)) {
+                existing = method;
+            }
+        }
+        MethodGen generated;
+        if (existing == null) {
+            InstructionList code = new InstructionList(InstructionConst.RETURN);
+            generated = new MethodGen(Const.ACC_STATIC, Type.VOID, Type.NO_ARGS, new String[0],
+                    Const.STATIC_INITIALIZER_NAME, target.name, code, target.pool);
+            generated.setMaxLocals(0);
+        } else {
+            generated = new MethodGen(existing, target.name, target.pool);
+        }
+        InstructionList code = generated.getInstructionList();
+        Code editor = new Code(generated);
+        for (Block block : blocks) {
+            InstructionList copy = relocate(generated, block);
+            InstructionHandle last = null;
+            for (InstructionHandle handle : editor.original) {
+                if (handle.getInstruction() instanceof ReturnInstruction) {
+                    last = handle;
+                    editor.insertBefore(handle, copy.copy());
+                }
+            }
+            if (last == null) {
+                throw new WeaveException(target.name + ": static initializer never returns normally");
+            }
+        }
+        code.setPositions();
+        if (existing == null) {
+            generated.setMaxStack();
+            Method created = generated.getMethod();
+            target.clazz.addMethod(created);
+            dirty.add(created.getName() + created.getSignature());
+        } else {
+            replace(target, existing, generated, dirty);
+        }
     }
 
     private static InstructionList relocate(MethodGen into, Block block) {

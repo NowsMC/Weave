@@ -38,6 +38,7 @@ public final class ClassWeaver {
     private final List<Handler> handlers = new ArrayList<>();
 
     private final List<Initializers.Block> instanceBlocks = new ArrayList<>();
+    private final List<Initializers.Block> staticBlocks = new ArrayList<>();
 
     private final Set<String> dirty = new HashSet<>();
     private final Set<String> overwritten = new HashSet<>();
@@ -76,6 +77,7 @@ public final class ClassWeaver {
         Map<Method, String> methods = new LinkedHashMap<>();
         List<Method> overwrites = new ArrayList<>();
         List<Method> initializers = new ArrayList<>();
+        List<Method> staticInitializers = new ArrayList<>();
 
         for (Field field : source.getFields()) {
             String key = field.getName() + field.getSignature();
@@ -106,7 +108,8 @@ public final class ClassWeaver {
                 continue;
             }
             if (name.equals(Const.STATIC_INITIALIZER_NAME)) {
-                throw new WeaveException(weave.name() + ": static initializers are not supported in weaves");
+                staticInitializers.add(method);
+                continue;
             }
 
             if ((method.getAccessFlags() & Const.ACC_BRIDGE) != 0) {
@@ -169,6 +172,9 @@ public final class ClassWeaver {
         }
         for (Method method : initializers) {
             Initializers.collect(weave, transplant(source, method, method.getName(), importer), instanceBlocks);
+        }
+        for (Method method : staticInitializers) {
+            Initializers.collectStatic(transplant(source, method, method.getName(), importer), staticBlocks);
         }
         for (String name : source.getInterfaceNames()) {
             clazz.addInterface(name);
