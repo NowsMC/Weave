@@ -12,18 +12,21 @@ public final class WeaveAgent {
     }
 
     public static void premain(String arguments, Instrumentation instrumentation) {
+        boolean strict = "strict".equals(arguments);
         ClassLoader system = ClassLoader.getSystemClassLoader();
         Weaver weaver = Weaver.builder().source(ClassSource.of(system)).discover(system).build();
         if (!weaver.targets().isEmpty()) {
-            instrumentation.addTransformer(new Transformer(weaver));
+            instrumentation.addTransformer(new Transformer(weaver, strict));
         }
     }
 
     private static final class Transformer implements ClassFileTransformer {
         private final Weaver weaver;
+        private final boolean strict;
 
-        Transformer(Weaver weaver) {
+        Transformer(Weaver weaver, boolean strict) {
             this.weaver = weaver;
+            this.strict = strict;
         }
 
         @Override
@@ -41,6 +44,9 @@ public final class WeaveAgent {
             } catch (Throwable failure) {
                 System.err.println("[weave] " + failure.getMessage());
                 failure.printStackTrace();
+                if (strict) {
+                    Runtime.getRuntime().halt(70);
+                }
                 return null;
             }
         }
