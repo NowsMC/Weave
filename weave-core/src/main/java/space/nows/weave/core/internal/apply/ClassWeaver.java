@@ -57,6 +57,7 @@ public final class ClassWeaver {
             weaver.merge(weave);
         }
         weaver.applyHandlers();
+        Initializers.apply(weaver.target, weaver.instanceBlocks, weaver.staticBlocks, weaver.dirty);
         return weaver.finish(hierarchy);
     }
 
@@ -81,7 +82,7 @@ public final class ClassWeaver {
             }
             String name = field.getName();
             if (clazz.containsField(name) != null) {
-                if (Annotations.find(field.getAnnotationEntries(), "Unique") == null) {
+                if (!field.isSynthetic() && Annotations.find(field.getAnnotationEntries(), "Unique") == null) {
                     throw new WeaveException(weave.name() + ": field '" + name + "' already exists in "
                             + target.name + "; use @Shadow or @Unique");
                 }
@@ -94,7 +95,10 @@ public final class ClassWeaver {
         for (Method method : source.getMethods()) {
             String name = method.getName();
             if (name.equals(Const.CONSTRUCTOR_NAME)) {
-                checkTrivialConstructor(weave, method);
+                if (!method.getSignature().equals("()V")) {
+                    throw new WeaveException(weave.name() + ": only the implicit no-argument constructor is "
+                            + "supported; inject into the target's constructor instead");
+                }
                 continue;
             }
             if (name.equals(Const.STATIC_INITIALIZER_NAME)) {
@@ -393,16 +397,6 @@ public final class ClassWeaver {
         if (actual == null || actual.isStatic() != declared.isStatic()) {
             throw new WeaveException(weave.name() + ": @Shadow " + declared.getName() + " " + declared.getSignature()
                     + " does not match any member of " + target.name);
-        }
-    }
-
-    private static void checkTrivialConstructor(WeaveClass weave, Method constructor) {
-        byte[] code = constructor.getCode().getCode();
-        boolean trivial = code.length == 5 && code[0] == (byte) Const.ALOAD_0
-                && code[1] == (byte) Const.INVOKESPECIAL && code[4] == (byte) Const.RETURN;
-        if (!trivial) {
-            throw new WeaveException(weave.name() + ": constructors and instance field initializers are not "
-                    + "supported; inject into the target's constructor instead");
         }
     }
 }
