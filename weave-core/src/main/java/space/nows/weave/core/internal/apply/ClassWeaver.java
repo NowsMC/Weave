@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.apache.bcel.Const;
+import org.apache.bcel.classfile.Attribute;
 import org.apache.bcel.classfile.BootstrapMethod;
 import org.apache.bcel.classfile.ConstantValue;
 import org.apache.bcel.classfile.Field;
@@ -34,6 +35,7 @@ import space.nows.weave.core.internal.model.WeaveReader;
 public final class ClassWeaver {
     private final TargetContext target;
     private final BootstrapMethodTable bootstraps;
+    private final List<Handler> injects = new ArrayList<>();
 
     private final Set<String> dirty = new HashSet<>();
     private final Set<String> overwritten = new HashSet<>();
@@ -54,6 +56,7 @@ public final class ClassWeaver {
         for (WeaveClass weave : weaves) {
             weaver.merge(weave);
         }
+        weaver.applyHandlers();
         return weaver.finish(hierarchy);
     }
 
@@ -102,10 +105,16 @@ public final class ClassWeaver {
                 continue;
             }
             String key = name + method.getSignature();
+            Annotations inject = Annotations.find(method.getAnnotationEntries(), "Inject");
             if (Annotations.find(method.getAnnotationEntries(), "Shadow") != null) {
                 checkShadow(weave, findMethod(name, method.getSignature()), method);
             } else if (Annotations.find(method.getAnnotationEntries(), "Overwrite") != null) {
                 overwrites.add(method);
+            } else if (inject != null) {
+                String merged = uniqueName(name);
+                renames.put(key, merged);
+                methods.put(method, merged);
+                injects.add(new Handler(weave, method, merged, inject));
             } else if (method.isAbstract() || method.isNative()) {
                 throw new WeaveException(weave.name() + ": " + key + " has no body; mark it @Shadow");
             } else {
@@ -212,12 +221,65 @@ public final class ClassWeaver {
         target.clazz.addField(copy.getField());
     }
 
+    private void applyHandlers() {
+        Map<String, Code> edited = new LinkedHashMap<>();
+        Map<String, Method> originals = new HashMap<>();
+        for (Handler handler : injects) {
+            InjectApplier.apply(target, handler, edit(handler, edited, originals));
+        }
+        for (Map.Entry<String, Code> entry : edited.entrySet()) {
+            MethodGen method = entry.getValue().method;
+            removeDebugTables(method);
+            method.getInstructionList().setPositions();
+            method.setMaxStack();
+            target.clazz.replaceMethod(originals.get(entry.getKey()), method.getMethod());
+            dirty.add(entry.getKey());
+        }
+    }
+
+    private Code edit(Handler handler, Map<String, Code> edited, Map<String, Method> originals) {
+        String selector = handler.annotation.string("method", "");
+        int paren = selector.indexOf('(');
+        String name = paren < 0 ? selector : selector.substring(0, paren);
+        Method found = null;
+        for (Method method : target.clazz.getMethods()) {
+            boolean matches = method.getName().equals(name)
+                    && (paren < 0 || method.getSignature().equals(selector.substring(paren)))
+                    && (method.getAccessFlags() & Const.ACC_BRIDGE) == 0;
+            if (matches) {
+                if (found != null) {
+                    throw handler.error("'" + selector + "' is ambiguous; add the descriptor");
+                }
+                found = method;
+            }
+        }
+        if (found == null || found.getCode() == null) {
+            throw handler.error("no method with a body matches '" + selector + "'");
+        }
+        String key = found.getName() + found.getSignature();
+        Code code = edited.get(key);
+        if (code == null) {
+            code = new Code(new MethodGen(found, target.name, target.pool));
+            edited.put(key, code);
+            originals.put(key, found);
+        }
+        return code;
+    }
+
+    private static void removeDebugTables(MethodGen method) {
+        method.removeLocalVariables();
+        for (Attribute attribute : method.getCodeAttributes()) {
+            method.removeCodeAttribute(attribute);
+        }
+    }
+
     private byte[] finish(ClassSource hierarchy) throws IOException {
         bootstraps.writeTo(target.clazz);
         TypeResolver types = new TypeResolver(hierarchy, target.name, target.clazz.getSuperclassName());
         for (Method method : target.clazz.getMethods()) {
             if (dirty.contains(method.getName() + method.getSignature()) && method.getCode() != null) {
                 MethodGen generated = new MethodGen(method, target.name, target.pool);
+                removeDebugTables(generated);
                 if (target.clazz.getMajor() >= Const.MAJOR_1_6) {
                     target.clazz.replaceMethod(method, FrameComputer.compute(generated, target.clazz, types));
                 } else {
