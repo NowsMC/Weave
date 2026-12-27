@@ -75,4 +75,13 @@ class WeaverTest {
         assertEquals(Arrays.asList("created Steve", "damage 5 -> 15", "damage -1 -> 15"), log(player));
         assertEquals(19L, call(player, "sum", 4L, 2.5d));
     }
+
+    @Test
+    void injectsAroundInvocationsAndCancels() throws Exception {
+        Object player = player("InjectWeave");
+        log(player).clear();
+        call(player, "greet", "Alex");
+        call(player, "greet", "nobody");
+        assertEquals(Arrays.asList("hello Alex", "after greet"), log(player));
+    }
 }

@@ -34,8 +34,18 @@ public abstract class InjectWeave {
         callback.setReturnValue(callback.getReturnValue() + 1);
     }
 
+    @Inject(method = "greet", at = @At(value = At.Value.INVOKE, target = "java.util.List.add"), cancellable = true)
+    private void filter(String other, CallbackInfo callback) {
+        if (other.equals("nobody")) {
+            callback.cancel();
+        }
+    }
+
     @Inject(method = "greet", at = @At(value = At.Value.INVOKE, target = "java.util.List.add",
             shift = At.Shift.AFTER))
+    private void afterGreet(CallbackInfo callback) {
+        log.add("after " + callback.getName());
+    }
 
     @Inject(method = "<init>(Ljava/lang/String;)V", at = @At(At.Value.TAIL))
     private void created(String name, CallbackInfo callback) {
