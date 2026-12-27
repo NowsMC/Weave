@@ -1,10 +1,13 @@
 package space.nows.weave.core;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import space.nows.weave.core.fixture.Greeter;
 
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
@@ -134,5 +137,12 @@ class WeaverTest {
     void reportsMissingInjectionPoint() {
         WeaveException error = assertThrows(WeaveException.class, () -> player("BrokenWeave"));
         assertTrue(error.getMessage().contains("found 0"), error.getMessage());
+    }
+
+    @Test
+    void exportsWovenClasses(@TempDir Path directory) throws Exception {
+        Weaver weaver = Weaver.builder().source(source).add(FIXTURES + "InjectWeave").exportTo(directory).build();
+        byte[] woven = weaver.transform(PLAYER, source.find(PLAYER));
+        assertArrayEquals(woven, Files.readAllBytes(directory.resolve(PLAYER.replace('.', '/') + ".class")));
     }
 }
