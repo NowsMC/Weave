@@ -11,6 +11,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WeaverTest {
     private static final String FIXTURES = "space.nows.weave.core.fixture.";
@@ -126,5 +128,11 @@ class WeaverTest {
         byte[] bytes = {1, 2, 3};
         assertSame(bytes, weaver.transform("com.example.Other", bytes));
         assertArrayEquals(new Object[] {PLAYER}, weaver.targets().toArray());
+    }
+
+    @Test
+    void reportsMissingInjectionPoint() {
+        WeaveException error = assertThrows(WeaveException.class, () -> player("BrokenWeave"));
+        assertTrue(error.getMessage().contains("found 0"), error.getMessage());
     }
 }
