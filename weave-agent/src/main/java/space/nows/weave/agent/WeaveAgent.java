@@ -1,0 +1,48 @@
+package space.nows.weave.agent;
+
+import space.nows.weave.core.ClassSource;
+import space.nows.weave.core.Weaver;
+
+import java.lang.instrument.ClassFileTransformer;
+import java.lang.instrument.Instrumentation;
+import java.security.ProtectionDomain;
+
+public final class WeaveAgent {
+    private WeaveAgent() {
+    }
+
+    public static void premain(String arguments, Instrumentation instrumentation) {
+        ClassLoader system = ClassLoader.getSystemClassLoader();
+        Weaver weaver = Weaver.builder().source(ClassSource.of(system)).discover(system).build();
+        if (!weaver.targets().isEmpty()) {
+            instrumentation.addTransformer(new Transformer(weaver));
+        }
+    }
+
+    private static final class Transformer implements ClassFileTransformer {
+        private final Weaver weaver;
+
+        Transformer(Weaver weaver) {
+            this.weaver = weaver;
+        }
+
+        @Override
+        public byte[] transform(ClassLoader loader, String internalName, Class<?> redefined,
+                                ProtectionDomain domain, byte[] bytes) {
+            if (internalName == null || redefined != null) {
+                return null;
+            }
+            String name = internalName.replace('/', '.');
+            if (!weaver.targets().contains(name)) {
+                return null;
+            }
+            try {
+                return weaver.transform(name, bytes, ClassSource.of(loader));
+            } catch (Throwable failure) {
+                System.err.println("[weave] " + failure.getMessage());
+                failure.printStackTrace();
+                return null;
+            }
+        }
+    }
+}
