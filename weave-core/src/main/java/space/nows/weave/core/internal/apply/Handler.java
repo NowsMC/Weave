@@ -6,12 +6,25 @@ import space.nows.weave.core.internal.model.Annotations;
 import space.nows.weave.core.internal.model.WeaveClass;
 
 final class Handler {
+    enum Kind {
+        INJECT("Inject"),
+        REDIRECT("Redirect");
+
+        final String annotation;
+
+        Kind(String annotation) {
+            this.annotation = annotation;
+        }
+    }
+
+    final Kind kind;
     final WeaveClass weave;
     final Method method;
     final String mergedName;
     final Annotations annotation;
 
-    Handler(WeaveClass weave, Method method, String mergedName, Annotations annotation) {
+    Handler(Kind kind, WeaveClass weave, Method method, String mergedName, Annotations annotation) {
+        this.kind = kind;
         this.weave = weave;
         this.method = method;
         this.mergedName = mergedName;

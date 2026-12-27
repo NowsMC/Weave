@@ -35,8 +35,7 @@ import space.nows.weave.core.internal.model.WeaveReader;
 public final class ClassWeaver {
     private final TargetContext target;
     private final BootstrapMethodTable bootstraps;
-    private final List<Handler> injects = new ArrayList<>();
-    private final List<Handler> redirects = new ArrayList<>();
+    private final List<Handler> handlers = new ArrayList<>();
 
     private final Set<String> dirty = new HashSet<>();
     private final Set<String> overwritten = new HashSet<>();
@@ -106,18 +105,27 @@ public final class ClassWeaver {
                 continue;
             }
             String key = name + method.getSignature();
-            Annotations inject = Annotations.find(method.getAnnotationEntries(), "Inject");
-            Annotations redirect = Annotations.find(method.getAnnotationEntries(), "Redirect");
+            Handler.Kind kind = null;
+            Annotations injector = null;
+            for (Handler.Kind candidate : Handler.Kind.values()) {
+                Annotations found = Annotations.find(method.getAnnotationEntries(), candidate.annotation);
+                if (found != null) {
+                    if (kind != null) {
+                        throw new WeaveException(weave.name() + ": " + key + " has more than one injector annotation");
+                    }
+                    kind = candidate;
+                    injector = found;
+                }
+            }
             if (Annotations.find(method.getAnnotationEntries(), "Shadow") != null) {
                 checkShadow(weave, findMethod(name, method.getSignature()), method);
             } else if (Annotations.find(method.getAnnotationEntries(), "Overwrite") != null) {
                 overwrites.add(method);
-            } else if (inject != null || redirect != null) {
+            } else if (kind != null) {
                 String merged = uniqueName(name);
                 renames.put(key, merged);
                 methods.put(method, merged);
-                (inject != null ? injects : redirects)
-                        .add(new Handler(weave, method, merged, inject != null ? inject : redirect));
+                handlers.add(new Handler(kind, weave, method, merged, injector));
             } else if (method.isAbstract() || method.isNative()) {
                 throw new WeaveException(weave.name() + ": " + key + " has no body; mark it @Shadow");
             } else {
@@ -228,11 +236,20 @@ public final class ClassWeaver {
         Map<String, Code> edited = new LinkedHashMap<>();
         Map<String, Method> originals = new HashMap<>();
         Set<InstructionHandle> redirected = new HashSet<>();
-        for (Handler handler : injects) {
-            InjectApplier.apply(target, handler, edit(handler, edited, originals));
-        }
-        for (Handler handler : redirects) {
-            RedirectApplier.apply(target, handler, edit(handler, edited, originals), redirected);
+        for (Handler.Kind kind : Handler.Kind.values()) {
+            for (Handler handler : handlers) {
+                if (handler.kind != kind) {
+                    continue;
+                }
+                Code code = edit(handler, edited, originals);
+                switch (kind) {
+                    case INJECT:
+                        InjectApplier.apply(target, handler, code);
+                        break;
+                    default:
+                        RedirectApplier.apply(target, handler, code, redirected);
+                }
+            }
         }
         for (Map.Entry<String, Code> entry : edited.entrySet()) {
             MethodGen method = entry.getValue().method;
