@@ -45,7 +45,7 @@ final class InjectApplier {
             if (kind.equals("HEAD")) {
                 code.instructions.insert(point, block);
             } else if (after) {
-                code.instructions.append(point, block);
+                code.appendAfter(point, block);
             } else {
                 code.insertBefore(point, block);
             }
