@@ -34,12 +34,18 @@ final class InjectApplier {
         handler.checkRequired(points.size());
 
         String kind = at.enumName("value", "");
+        boolean after = at.enumName("shift", "BEFORE").equals("AFTER");
         for (InstructionHandle point : points) {
             boolean atReturn = point.getInstruction() instanceof ReturnInstruction;
+            if (after && atReturn) {
+                throw handler.error("cannot shift AFTER a return instruction");
+            }
             InstructionList block = block(target, handler, code, callbackClass, cancellable,
                     passArguments, atReturn && !returnType.equals(Type.VOID));
             if (kind.equals("HEAD")) {
                 code.instructions.insert(point, block);
+            } else if (after) {
+                code.instructions.append(point, block);
             } else {
                 code.insertBefore(point, block);
             }
