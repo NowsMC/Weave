@@ -8,7 +8,9 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.Arrays;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 class WeaverTest {
     private static final String FIXTURES = "space.nows.weave.core.fixture.";
@@ -116,5 +118,13 @@ class WeaverTest {
         assertEquals(-2, call(player, "twice", 1));
         assertEquals(8, call(player, "twice", 4));
         assertEquals("small20", call(player, "describe", 2));
+    }
+
+    @Test
+    void leavesOtherClassesUntouched() {
+        Weaver weaver = Weaver.builder().source(source).add(FIXTURES + "InjectWeave").build();
+        byte[] bytes = {1, 2, 3};
+        assertSame(bytes, weaver.transform("com.example.Other", bytes));
+        assertArrayEquals(new Object[] {PLAYER}, weaver.targets().toArray());
     }
 }
