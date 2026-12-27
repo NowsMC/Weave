@@ -37,6 +37,8 @@ public final class ClassWeaver {
     private final BootstrapMethodTable bootstraps;
     private final List<Handler> handlers = new ArrayList<>();
 
+    private final List<Initializers.Block> instanceBlocks = new ArrayList<>();
+
     private final Set<String> dirty = new HashSet<>();
     private final Set<String> overwritten = new HashSet<>();
     private int counter;
@@ -73,6 +75,7 @@ public final class ClassWeaver {
         Map<Field, String> fields = new LinkedHashMap<>();
         Map<Method, String> methods = new LinkedHashMap<>();
         List<Method> overwrites = new ArrayList<>();
+        List<Method> initializers = new ArrayList<>();
 
         for (Field field : source.getFields()) {
             String key = field.getName() + field.getSignature();
@@ -99,6 +102,7 @@ public final class ClassWeaver {
                     throw new WeaveException(weave.name() + ": only the implicit no-argument constructor is "
                             + "supported; inject into the target's constructor instead");
                 }
+                initializers.add(method);
                 continue;
             }
             if (name.equals(Const.STATIC_INITIALIZER_NAME)) {
@@ -162,6 +166,9 @@ public final class ClassWeaver {
         }
         for (Method method : overwrites) {
             overwrite(weave, source, method, importer);
+        }
+        for (Method method : initializers) {
+            Initializers.collect(weave, transplant(source, method, method.getName(), importer), instanceBlocks);
         }
         for (String name : source.getInterfaceNames()) {
             clazz.addInterface(name);
