@@ -9,6 +9,7 @@ final class Handler {
     enum Kind {
         INJECT("Inject"),
         MODIFY_ARG("ModifyArg"),
+        MODIFY_RETURN("ModifyReturnValue"),
         REDIRECT("Redirect");
 
         final String annotation;

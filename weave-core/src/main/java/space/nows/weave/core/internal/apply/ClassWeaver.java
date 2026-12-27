@@ -249,6 +249,9 @@ public final class ClassWeaver {
                     case MODIFY_ARG:
                         ModifyApplier.argument(target, handler, code);
                         break;
+                    case MODIFY_RETURN:
+                        ModifyApplier.returnValue(target, handler, code);
+                        break;
                     default:
                         RedirectApplier.apply(target, handler, code, redirected);
                 }

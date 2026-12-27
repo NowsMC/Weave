@@ -6,9 +6,11 @@ import org.apache.bcel.generic.InstructionFactory;
 import org.apache.bcel.generic.InstructionHandle;
 import org.apache.bcel.generic.InstructionList;
 import org.apache.bcel.generic.InvokeInstruction;
+import org.apache.bcel.generic.ReturnInstruction;
 import org.apache.bcel.generic.Type;
 import space.nows.weave.core.internal.model.Annotations;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -45,6 +47,27 @@ final class ModifyApplier {
             for (int i = index + 1; i < arguments.length; i++) {
                 block.append(InstructionFactory.createLoad(arguments[i], slots[i]));
             }
+            code.insertBefore(point, block);
+        }
+    }
+
+    static void returnValue(TargetContext target, Handler handler, Code code) {
+        Type type = code.method.getReturnType();
+        if (type.equals(Type.VOID)) {
+            throw handler.error("the target method returns nothing");
+        }
+        checkUnary(handler, code, type);
+        List<InstructionHandle> points = new ArrayList<>();
+        for (InstructionHandle handle : code.original) {
+            if (handle.getInstruction() instanceof ReturnInstruction) {
+                points.add(handle);
+            }
+        }
+        points = ordinal(handler, points);
+        handler.checkRequired(points.size());
+        for (InstructionHandle point : points) {
+            InstructionList block = new InstructionList();
+            modify(target, handler, code, type, block);
             code.insertBefore(point, block);
         }
     }
