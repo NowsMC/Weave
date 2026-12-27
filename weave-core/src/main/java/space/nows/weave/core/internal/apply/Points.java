@@ -1,9 +1,12 @@
 package space.nows.weave.core.internal.apply;
 
+import org.apache.bcel.Const;
 import org.apache.bcel.generic.ConstantPoolGen;
+import org.apache.bcel.generic.FieldInstruction;
 import org.apache.bcel.generic.INVOKESPECIAL;
 import org.apache.bcel.generic.Instruction;
 import org.apache.bcel.generic.InstructionHandle;
+import org.apache.bcel.generic.InvokeInstruction;
 import org.apache.bcel.generic.NEW;
 import org.apache.bcel.generic.ReturnInstruction;
 import space.nows.weave.core.internal.model.Annotations;
@@ -34,13 +37,34 @@ final class Points {
                 }
                 break;
             default:
-                throw new WeaveException("Unsupported injection point " + kind);
+                MemberSelector selector = MemberSelector.parse(at.string("target", ""));
+                for (InstructionHandle handle : code.original) {
+                    if (matches(handle.getInstruction(), kind, selector, pool)) {
+                        found.add(handle);
+                    }
+                }
         }
         int ordinal = at.integer("ordinal", -1);
         if (ordinal < 0) {
             return found;
         }
         return ordinal < found.size() ? Collections.singletonList(found.get(ordinal)) : Collections.emptyList();
+    }
+
+    private static boolean matches(Instruction instruction, String kind, MemberSelector selector,
+                                   ConstantPoolGen pool) {
+        if (kind.equals("INVOKE") && instruction instanceof InvokeInstruction
+                && instruction.getOpcode() != Const.INVOKEDYNAMIC) {
+            InvokeInstruction invoke = (InvokeInstruction) instruction;
+            return selector.matches(invoke.getReferenceType(pool).toString(),
+                    invoke.getMethodName(pool), invoke.getSignature(pool));
+        }
+        if (kind.equals("FIELD") && instruction instanceof FieldInstruction) {
+            FieldInstruction field = (FieldInstruction) instruction;
+            return selector.matches(field.getReferenceType(pool).toString(),
+                    field.getFieldName(pool), field.getSignature(pool));
+        }
+        return false;
     }
 
     private static InstructionHandle head(Code code, ConstantPoolGen pool) {
