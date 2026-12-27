@@ -5,6 +5,7 @@ import space.nows.weave.core.Weaver;
 
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
+import java.nio.file.Paths;
 import java.security.ProtectionDomain;
 
 public final class WeaveAgent {
@@ -13,15 +14,21 @@ public final class WeaveAgent {
 
     public static void premain(String arguments, Instrumentation instrumentation) {
         boolean strict = false;
+        String export = null;
         for (String option : (arguments == null ? "" : arguments).split(",")) {
             if (option.equals("strict")) {
                 strict = true;
+            } else if (option.startsWith("export=")) {
+                export = option.substring("export=".length());
             } else if (!option.isEmpty()) {
                 throw new IllegalArgumentException("Unknown Weave agent option: " + option);
             }
         }
         ClassLoader system = ClassLoader.getSystemClassLoader();
         Weaver.Builder builder = Weaver.builder().source(ClassSource.of(system)).discover(system);
+        if (export != null) {
+            builder.exportTo(Paths.get(export));
+        }
         Weaver weaver = builder.build();
         if (!weaver.targets().isEmpty()) {
             instrumentation.addTransformer(new Transformer(weaver, strict));
