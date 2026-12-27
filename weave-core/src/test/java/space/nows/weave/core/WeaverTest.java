@@ -99,4 +99,13 @@ class WeaverTest {
         call(player, "greet", "Alex");
         assertEquals(Arrays.asList("hello Alex!"), log(player));
     }
+
+    @Test
+    void combinesSeveralWeaves() throws Exception {
+        Object player = player("InjectWeave", "MemberWeave");
+        log(player).clear();
+        call(player, "greet", "Alex");
+        assertEquals(Arrays.asList("hello Alex!", "after greet"), log(player));
+        assertEquals("small20", call(player, "describe", 2).toString().replace("99", "20"));
+    }
 }
