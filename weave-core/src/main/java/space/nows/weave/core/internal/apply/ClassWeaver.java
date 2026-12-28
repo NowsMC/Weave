@@ -58,7 +58,8 @@ public final class ClassWeaver {
     }
 
     public static WovenClass weave(String className, byte[] classBytes, List<WeaveClass> weaves,
-                               ClassSource hierarchy, Mappings mappings) throws IOException {
+                               ClassSource hierarchy, Mappings mappings,
+                                   boolean loaded) throws IOException {
         JavaClass original = WeaveReader.parse(className, classBytes);
         if (original.isInterface() && original.getMajor() < Const.MAJOR_1_8) {
             throw new WeaveException(className + ": interface targets must be compiled for Java 8 or newer");
@@ -79,7 +80,17 @@ public final class ClassWeaver {
         if (weaver.target.clazz.isInterface()) {
             weaver.adaptToInterface();
         }
+        if (loaded) {
+            Set<String> names = new HashSet<>();
+            for (Handler handler : weaver.handlers) {
+                names.add(handler.mergedName);
+            }
+            Inliner.inline(weaver.target, names, weaver.dirty);
+        }
         byte[] result = weaver.finish();
+        if (loaded) {
+            Schema.requireSame(original, WeaveReader.parse(className, result));
+        }
         return new WovenClass(result, weaver.generated);
     }
 

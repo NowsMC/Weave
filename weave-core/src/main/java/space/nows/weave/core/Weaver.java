@@ -58,17 +58,29 @@ public final class Weaver {
         return bytes == null ? null : bytes.clone();
     }
 
+    public boolean targets(String className) {
+        return byTarget.containsKey(className);
+    }
+
     public byte[] transform(String className, byte[] classBytes) {
         return transform(className, classBytes, source);
     }
 
     public byte[] transform(String className, byte[] classBytes, ClassSource hierarchy) {
+        return weave(className, classBytes, hierarchy, false);
+    }
+
+    public byte[] retransform(String className, byte[] classBytes, ClassSource hierarchy) {
+        return weave(className, classBytes, hierarchy, true);
+    }
+
+    private byte[] weave(String className, byte[] classBytes, ClassSource hierarchy, boolean loaded) {
         List<WeaveClass> weaves = byTarget.get(className);
         if (weaves == null) {
             return classBytes;
         }
         try {
-            WovenClass woven = ClassWeaver.weave(className, classBytes, weaves, hierarchy, mappings);
+            WovenClass woven = ClassWeaver.weave(className, classBytes, weaves, hierarchy, mappings, loaded);
             byte[] result = woven.bytes();
             generated.put(className, woven.generated());
             generatedByName.putAll(woven.generated());
