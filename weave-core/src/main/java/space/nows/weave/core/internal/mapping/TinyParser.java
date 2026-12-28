@@ -1,6 +1,7 @@
 package space.nows.weave.core.internal.mapping;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import space.nows.weave.core.WeaveException;
 
@@ -9,7 +10,10 @@ public final class TinyParser {
     }
 
     public static MappingTable parse(List<String> lines, String from, String to) {
-        List<String> header = Arrays.asList(lines.get(0).split("\t"));
+        List<String> header = lines.isEmpty() ? Collections.emptyList() : Arrays.asList(lines.get(0).split("\t"));
+        if (header.size() < 3 || !header.get(0).equals("tiny")) {
+            throw new WeaveException("Missing or truncated Tiny header");
+        }
         List<String> namespaces = header.subList(3, header.size());
         int source = namespaces.indexOf(from);
         int destination = namespaces.indexOf(to);
