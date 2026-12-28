@@ -65,13 +65,7 @@ public final class FrameComputer {
     }
 
     private Method run(ClassGen owner) throws IOException {
-        method.getInstructionList().setPositions(true);
-        Frame initial = initialFrame(owner);
-        maxLocals = initial.locals.length;
-        flow(method.getInstructionList().getStart(), initial);
-        while (!queue.isEmpty()) {
-            step(queue.removeFirst());
-        }
+        Frame initial = analyze(owner);
         removeUnreachable();
         method.getInstructionList().setPositions(true);
         method.setMaxStack(maxStack);
@@ -82,6 +76,29 @@ public final class FrameComputer {
                     pool.getConstantPool()));
         }
         return method.getMethod();
+    }
+
+    public static String[] localsBefore(MethodGen method, ClassGen owner, TypeResolver types,
+                                        InstructionHandle point) {
+        FrameComputer computer = new FrameComputer(method, types);
+        computer.analyze(owner);
+        Frame frame = computer.states.get(point);
+        return frame == null ? null : frame.locals.clone();
+    }
+
+    public static String frameType(Type type) {
+        return Interpreter.of(type);
+    }
+
+    private Frame analyze(ClassGen owner) {
+        method.getInstructionList().setPositions(true);
+        Frame initial = initialFrame(owner);
+        maxLocals = initial.locals.length;
+        flow(method.getInstructionList().getStart(), initial);
+        while (!queue.isEmpty()) {
+            step(queue.removeFirst());
+        }
+        return initial;
     }
 
     private Frame initialFrame(ClassGen owner) {
