@@ -1,6 +1,7 @@
 package space.nows.weave.core.internal.apply;
 
 import org.apache.bcel.Const;
+import org.apache.bcel.classfile.Method;
 import org.apache.bcel.generic.ALOAD;
 import org.apache.bcel.generic.BranchHandle;
 import org.apache.bcel.generic.InstructionConst;
@@ -23,12 +24,13 @@ final class InjectApplier {
     private InjectApplier() {
     }
 
-    static void apply(TargetContext target, Handler handler, Code code) {
+    static void apply(TargetContext target, Handler handler, Code code, Method original) {
         Annotations at = handler.annotation.nested("at");
         boolean cancellable = handler.annotation.bool("cancellable");
         Type returnType = code.method.getReturnType();
         String callbackClass = returnType.equals(Type.VOID) ? INFO : RETURNABLE;
-        boolean passArguments = checkSignature(handler, code, new ObjectType(callbackClass));
+        List<LocalCapture> captures = LocalCapture.of(handler.method);
+        boolean passArguments = checkSignature(handler, code, new ObjectType(callbackClass), captures.size());
 
         List<InstructionHandle> points = Points.find(code, at, target.pool);
         handler.checkRequired(points.size(), Points.describe(code, at, target.pool));
@@ -40,8 +42,17 @@ final class InjectApplier {
             if (after && atReturn) {
                 throw handler.error("cannot shift AFTER a return instruction");
             }
+            InstructionHandle state = point;
+            if (after) {
+                int next = Arrays.asList(code.original).indexOf(point) + 1;
+                state = code.original[Math.min(next, code.original.length - 1)];
+            }
+            int[] slots = new int[captures.size()];
+            for (int i = 0; i < slots.length; i++) {
+                slots[i] = captures.get(i).slot(target, handler, code, original, state);
+            }
             InstructionList block = block(target, handler, code, callbackClass, cancellable,
-                    passArguments, atReturn && !returnType.equals(Type.VOID));
+                    passArguments, atReturn && !returnType.equals(Type.VOID), captures, slots);
             if (kind.equals("HEAD")) {
                 code.instructions.insert(point, block);
             } else if (after) {
@@ -52,8 +63,9 @@ final class InjectApplier {
         }
     }
 
-    private static boolean checkSignature(Handler handler, Code code, Type callback) {
-        Type[] parameters = handler.method.getArgumentTypes();
+    private static boolean checkSignature(Handler handler, Code code, Type callback, int captured) {
+        Type[] declared = handler.method.getArgumentTypes();
+        Type[] parameters = Arrays.copyOf(declared, declared.length - captured);
         Type[] arguments = code.method.getArgumentTypes();
         Type[] full = Arrays.copyOf(arguments, arguments.length + 1);
         full[arguments.length] = callback;
@@ -68,7 +80,8 @@ final class InjectApplier {
     }
 
     private static InstructionList block(TargetContext target, Handler handler, Code code, String callbackClass,
-                                         boolean cancellable, boolean passArguments, boolean holdsValue) {
+                                         boolean cancellable, boolean passArguments, boolean holdsValue,
+                                         List<LocalCapture> captures, int[] slots) {
         InstructionFactory factory = target.factory;
         Type returnType = code.method.getReturnType();
         InstructionList out = new InstructionList();
@@ -105,6 +118,9 @@ final class InjectApplier {
             }
         }
         out.append(new ALOAD(callback));
+        for (int i = 0; i < slots.length; i++) {
+            out.append(InstructionFactory.createLoad(captures.get(i).type, slots[i]));
+        }
         target.invokeMerged(out, handler.method, handler.mergedName);
 
         if (cancellable) {

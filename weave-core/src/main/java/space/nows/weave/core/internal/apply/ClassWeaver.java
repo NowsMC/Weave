@@ -266,7 +266,8 @@ public final class ClassWeaver {
                 Code code = edit(handler, edited, originals);
                 switch (kind) {
                     case INJECT:
-                        InjectApplier.apply(target, handler, code);
+                        InjectApplier.apply(target, handler, code,
+                                originals.get(code.method.getName() + code.method.getSignature()));
                         break;
                     case MODIFY_ARG:
                         ModifyApplier.argument(target, handler, code);
