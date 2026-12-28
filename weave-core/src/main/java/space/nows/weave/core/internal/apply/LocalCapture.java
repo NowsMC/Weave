@@ -1,6 +1,8 @@
 package space.nows.weave.core.internal.apply;
 
 import org.apache.bcel.classfile.AnnotationEntry;
+import org.apache.bcel.classfile.LocalVariable;
+import org.apache.bcel.classfile.LocalVariableTable;
 import org.apache.bcel.classfile.Method;
 import org.apache.bcel.classfile.ParameterAnnotationEntry;
 import org.apache.bcel.generic.InstructionHandle;
@@ -40,6 +42,10 @@ final class LocalCapture {
         if (locals == null) {
             throw handler.error("cannot capture a local in unreachable code");
         }
+        String name = annotation.string("name", "");
+        if (!name.isEmpty()) {
+            return named(handler, code, original, point, name, locals);
+        }
         String wanted = FrameComputer.frameType(type);
         List<Integer> candidates = new ArrayList<>();
         for (int i = code.method.isStatic() ? 0 : 1; i < original.getCode().getMaxLocals(); i++) {
@@ -63,6 +69,28 @@ final class LocalCapture {
         }
         throw handler.error("cannot pick a local of type " + type + "; matching slots: " + candidates
                 + ", types by slot: " + Arrays.toString(locals));
+    }
+
+    private int named(Handler handler, Code code, Method original, InstructionHandle point, String name,
+                      String[] locals) {
+        LocalVariableTable table = original.getLocalVariableTable();
+        if (table == null) {
+            throw handler.error("the target has no local variable names; use index or ordinal");
+        }
+        int offset = code.offsetOf(point);
+        for (LocalVariable variable : table.getLocalVariableTable()) {
+            if (variable.getName().equals(name) && offset >= variable.getStartPC()
+                    && offset < variable.getStartPC() + variable.getLength()) {
+                int slot = variable.getIndex();
+                boolean exact = type.equals(Type.OBJECT) && variable.getSignature().startsWith("L")
+                        || variable.getSignature().equals(type.getSignature());
+                if (!exact || slot >= locals.length) {
+                    throw handler.error("local " + name + " has type " + variable.getSignature());
+                }
+                return slot;
+            }
+        }
+        throw handler.error("no local named " + name + " is in scope here");
     }
 
     private static boolean compatible(String wanted, String actual) {
