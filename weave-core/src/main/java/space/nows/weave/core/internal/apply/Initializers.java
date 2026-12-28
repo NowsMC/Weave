@@ -13,6 +13,7 @@ import org.apache.bcel.generic.InstructionList;
 import org.apache.bcel.generic.LocalVariableInstruction;
 import org.apache.bcel.generic.MethodGen;
 import org.apache.bcel.generic.NEW;
+import org.apache.bcel.generic.NOP;
 import org.apache.bcel.generic.ReturnInstruction;
 import org.apache.bcel.generic.TargetLostException;
 import org.apache.bcel.generic.Type;
@@ -20,6 +21,7 @@ import space.nows.weave.core.WeaveException;
 import space.nows.weave.core.internal.model.WeaveClass;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -54,7 +56,7 @@ final class Initializers {
         } catch (TargetLostException e) {
             throw new WeaveException(weave.name() + ": cannot extract initializers", e);
         }
-        if (code.getLength() > 1) {
+        if (Arrays.stream(code.getInstructions()).anyMatch(instruction -> !(instruction instanceof NOP))) {
             out.add(new Block(code, constructor.getMaxLocals()));
         }
     }
