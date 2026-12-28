@@ -18,6 +18,7 @@ final class Code {
 
     final InstructionHandle[] original;
     private final Map<InstructionHandle, InstructionHandle> tails = new HashMap<>();
+    private final Map<InstructionHandle, Integer> offsets = new HashMap<>();
     private int nextLocal;
 
     Code(MethodGen method) {
@@ -25,6 +26,14 @@ final class Code {
         this.instructions = method.getInstructionList();
         this.original = instructions.getInstructionHandles();
         this.nextLocal = method.getMaxLocals();
+        instructions.setPositions();
+        for (InstructionHandle handle : original) {
+            offsets.put(handle, handle.getPosition());
+        }
+    }
+
+    int offsetOf(InstructionHandle handle) {
+        return offsets.get(handle);
     }
 
     int newLocal(Type type) {
