@@ -39,6 +39,9 @@ final class Points {
                     found = Collections.singletonList(found.get(found.size() - 1));
                 }
                 break;
+            case "NEW":
+                found = allocations(target, code, at.string("target", ""));
+                break;
             default:
                 List<MemberSelector> selectors = target.selectors.parse(at.string("target", ""));
                 for (InstructionHandle handle : code.original) {
@@ -55,12 +58,37 @@ final class Points {
         return ordinal < found.size() ? Collections.singletonList(found.get(ordinal)) : Collections.emptyList();
     }
 
+    private static List<InstructionHandle> allocations(TargetContext target, Code code, String text) {
+        int paren = text.indexOf('(');
+        String type = target.selectors.className(paren < 0 ? text : text.substring(0, paren));
+        String descriptor = paren < 0 ? null : target.selectors.descriptor(text.substring(paren));
+        List<InstructionHandle> found = new ArrayList<>();
+        for (InstructionHandle handle : code.original) {
+            Instruction instruction = handle.getInstruction();
+            if (!(instruction instanceof NEW)
+                    || !((NEW) instruction).getLoadClassType(target.pool).getClassName().equals(type)) {
+                continue;
+            }
+            if (descriptor != null) {
+                InstructionHandle call = Construction.constructorCall(code, handle, target.pool);
+                String actual = ((INVOKESPECIAL) call.getInstruction()).getSignature(target.pool);
+                if (!actual.startsWith(descriptor)) {
+                    continue;
+                }
+            }
+            found.add(handle);
+        }
+        return found;
+    }
+
     static String describe(Code code, Annotations at, ConstantPoolGen pool) {
         String kind = at.enumName("value", "");
         Set<String> found = new LinkedHashSet<>();
         for (InstructionHandle handle : code.original) {
             Instruction instruction = handle.getInstruction();
-            if (kind.equals("INVOKE") && instruction instanceof InvokeInstruction
+            if (kind.equals("NEW") && instruction instanceof NEW) {
+                found.add(((NEW) instruction).getLoadClassType(pool).getClassName());
+            } else if (kind.equals("INVOKE") && instruction instanceof InvokeInstruction
                     && instruction.getOpcode() != Const.INVOKEDYNAMIC) {
                 InvokeInstruction invoke = (InvokeInstruction) instruction;
                 found.add(invoke.getReferenceType(pool) + "." + invoke.getMethodName(pool) + invoke.getSignature(pool));

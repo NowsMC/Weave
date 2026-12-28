@@ -19,7 +19,9 @@ public @interface At {
 
         INVOKE,
 
-        FIELD
+        FIELD,
+
+        NEW
     }
 
     enum Shift { BEFORE, AFTER }

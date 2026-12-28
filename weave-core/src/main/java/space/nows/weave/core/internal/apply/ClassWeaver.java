@@ -382,8 +382,8 @@ public final class ClassWeaver {
                              Map<InstructionHandle, List<Handler>> wraps, Map<InstructionHandle, Code> wrapped) {
         Annotations at = handler.annotation.nested("at");
         String kind = at.enumName("value", "");
-        if (!kind.equals("INVOKE") && !kind.equals("FIELD")) {
-            throw handler.error("@Wrap needs @At INVOKE or FIELD");
+        if (!kind.equals("INVOKE") && !kind.equals("FIELD") && !kind.equals("NEW")) {
+            throw handler.error("@Wrap needs @At INVOKE, FIELD or NEW");
         }
         List<InstructionHandle> points = Points.find(target, code, at);
         handler.checkRequired(points.size(), Points.describe(code, at, target.pool));

@@ -12,6 +12,7 @@ import org.apache.bcel.generic.InstructionList;
 import org.apache.bcel.generic.InvokeInstruction;
 import org.apache.bcel.generic.FieldInstruction;
 import org.apache.bcel.generic.MethodGen;
+import org.apache.bcel.generic.NEW;
 import org.apache.bcel.generic.ObjectType;
 import org.apache.bcel.generic.Type;
 
@@ -39,9 +40,17 @@ final class WrapApplier {
 
     void wrap(Code code, InstructionHandle point, List<Handler> handlers) {
         Handler first = handlers.get(0);
+        Instruction allocation = null;
+        if (point.getInstruction() instanceof NEW) {
+            allocation = point.getInstruction();
+            InstructionHandle call = Construction.constructorCall(code, point, target.pool);
+            Construction.duplicate(first, point).setInstruction(InstructionConst.NOP);
+            point.setInstruction(InstructionConst.NOP);
+            point = call;
+        }
         Instruction instruction = point.getInstruction();
-        Operands operands = Operands.of(target, first, instruction);
-        check(first, code, instruction);
+        Operands operands = Operands.of(target, first, instruction, allocation != null);
+        check(first, code, instruction, allocation != null);
         boolean capture = !code.method.isStatic() && !code.method.getName().equals(Const.CONSTRUCTOR_NAME);
         for (Handler handler : handlers) {
             List<Type> expected = new ArrayList<>(operands.consumed);
@@ -55,7 +64,7 @@ final class WrapApplier {
             }
         }
 
-        String next = original(instruction, operands, capture);
+        String next = original(allocation, instruction, operands, capture);
         for (int i = handlers.size() - 1; i > 0; i--) {
             next = link(handlers.get(i), operands, next, capture);
         }
@@ -78,11 +87,11 @@ final class WrapApplier {
         point.setInstruction(InstructionConst.NOP);
     }
 
-    private void check(Handler handler, Code code, Instruction instruction) {
+    private void check(Handler handler, Code code, Instruction instruction, boolean construction) {
         if (target.clazz.getMajor() < Const.MAJOR_1_8) {
             throw handler.error("@Wrap needs a target compiled for Java 8 or newer");
         }
-        if (instruction.getOpcode() == Const.INVOKESPECIAL && !((InvokeInstruction) instruction)
+        if (!construction && instruction.getOpcode() == Const.INVOKESPECIAL && !((InvokeInstruction) instruction)
                 .getReferenceType(target.pool).toString().equals(target.name)) {
             throw handler.error("super calls cannot be wrapped");
         }
@@ -97,8 +106,12 @@ final class WrapApplier {
         }
     }
 
-    private String original(Instruction instruction, Operands operands, boolean capture) {
+    private String original(Instruction allocation, Instruction instruction, Operands operands, boolean capture) {
         InstructionList body = new InstructionList();
+        if (allocation != null) {
+            body.append(allocation.copy());
+            body.append(InstructionConst.DUP);
+        }
         unpack(body, operands.consumed, capture ? 1 : 0);
         body.append(instruction.copy());
         return bridge(body, operands.produced, capture);

@@ -2,6 +2,7 @@ package space.nows.weave.core.internal.apply;
 
 import org.apache.bcel.Const;
 import org.apache.bcel.generic.ALOAD;
+import org.apache.bcel.generic.InstructionConst;
 import org.apache.bcel.generic.InstructionFactory;
 import org.apache.bcel.generic.InstructionHandle;
 import org.apache.bcel.generic.InstructionList;
@@ -19,8 +20,8 @@ final class RedirectApplier {
     static void apply(TargetContext target, Handler handler, Code code, Set<InstructionHandle> taken) {
         Annotations at = handler.annotation.nested("at");
         String kind = at.enumName("value", "");
-        if (!kind.equals("INVOKE") && !kind.equals("FIELD")) {
-            throw handler.error("@Redirect needs @At INVOKE or FIELD");
+        if (!kind.equals("INVOKE") && !kind.equals("FIELD") && !kind.equals("NEW")) {
+            throw handler.error("@Redirect needs @At INVOKE, FIELD or NEW");
         }
         List<InstructionHandle> points = Points.find(target, code, at);
         handler.checkRequired(points.size(), Points.describe(code, at, target.pool));
@@ -36,12 +37,20 @@ final class RedirectApplier {
             if (!taken.add(point)) {
                 throw handler.error("another @Redirect already replaced this instruction");
             }
-            redirect(target, handler, code, point);
+            if (kind.equals("NEW")) {
+                InstructionHandle call = Construction.constructorCall(code, point, target.pool);
+                Construction.duplicate(handler, point).setInstruction(InstructionConst.NOP);
+                point.setInstruction(InstructionConst.NOP);
+                redirect(target, handler, code, call, true);
+            } else {
+                redirect(target, handler, code, point, false);
+            }
         }
     }
 
-    private static void redirect(TargetContext target, Handler handler, Code code, InstructionHandle point) {
-        Operands operands = Operands.of(target, handler, point.getInstruction());
+    private static void redirect(TargetContext target, Handler handler, Code code, InstructionHandle point,
+                                 boolean construction) {
+        Operands operands = Operands.of(target, handler, point.getInstruction(), construction);
         List<Type> consumed = operands.consumed;
         Type produced = operands.produced;
         if (!Arrays.equals(handler.method.getArgumentTypes(), consumed.toArray(new Type[0]))

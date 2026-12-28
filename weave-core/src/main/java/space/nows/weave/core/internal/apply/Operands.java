@@ -14,8 +14,12 @@ final class Operands {
     final List<Type> consumed = new ArrayList<>();
     final Type produced;
 
-    private Operands(TargetContext target, Handler handler, Instruction instruction) {
-        if (instruction instanceof InvokeInstruction) {
+    private Operands(TargetContext target, Handler handler, Instruction instruction, boolean construction) {
+        if (construction) {
+            InvokeInstruction call = (InvokeInstruction) instruction;
+            consumed.addAll(Arrays.asList(call.getArgumentTypes(target.pool)));
+            produced = (Type) call.getReferenceType(target.pool);
+        } else if (instruction instanceof InvokeInstruction) {
             InvokeInstruction invoke = (InvokeInstruction) instruction;
             if (invoke.getMethodName(target.pool).equals(Const.CONSTRUCTOR_NAME)) {
                 throw handler.error("replacing constructor calls is not supported");
@@ -39,7 +43,7 @@ final class Operands {
         }
     }
 
-    static Operands of(TargetContext target, Handler handler, Instruction instruction) {
-        return new Operands(target, handler, instruction);
+    static Operands of(TargetContext target, Handler handler, Instruction instruction, boolean construction) {
+        return new Operands(target, handler, instruction, construction);
     }
 }
