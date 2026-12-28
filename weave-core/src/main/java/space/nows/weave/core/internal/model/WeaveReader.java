@@ -21,9 +21,6 @@ public final class WeaveReader {
         if (weave == null) {
             throw new WeaveException(name + " is not annotated with @Weave");
         }
-        if (parsed.isInterface()) {
-            throw new WeaveException(name + ": a weave must be a class, not an interface");
-        }
         String byClass = weave.className("value");
         String byName = weave.string("target", "");
         if ((byClass == null) == byName.isEmpty()) {

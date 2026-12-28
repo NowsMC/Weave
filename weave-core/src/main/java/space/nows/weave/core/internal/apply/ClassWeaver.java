@@ -67,6 +67,10 @@ public final class ClassWeaver {
     private void merge(WeaveClass weave) throws IOException {
         JavaClass source = WeaveReader.parse(weave.name(), weave.bytes());
         ClassGen clazz = target.clazz;
+        if (source.isInterface()) {
+            Accessors.apply(target, weave, source, dirty);
+            return;
+        }
         checkSuperclass(weave, source);
         if (source.getMajor() > clazz.getMajor()) {
             checkOldTarget(weave, source);
