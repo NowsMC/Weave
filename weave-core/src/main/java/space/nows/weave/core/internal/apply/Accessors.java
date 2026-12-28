@@ -24,10 +24,11 @@ final class Accessors {
     static void apply(TargetContext target, WeaveClass weave, JavaClass source, Set<String> dirty) {
         for (Method method : source.getMethods()) {
             Annotations accessor = Annotations.find(method.getAnnotationEntries(), "Accessor");
+            Annotations invoker = Annotations.find(method.getAnnotationEntries(), "Invoker");
             String where = weave.name() + "." + method.getName();
-            if (!method.isAbstract() || accessor == null) {
+            if (!method.isAbstract() || (accessor == null) == (invoker == null)) {
                 throw new WeaveException(where + ": every method of an interface weave must be abstract "
-                        + "and be annotated with @Accessor");
+                        + "and have exactly one of @Accessor or @Invoker");
             }
             for (Method existing : target.clazz.getMethods()) {
                 if (existing.getName().equals(method.getName())
@@ -38,7 +39,11 @@ final class Accessors {
             InstructionList code = new InstructionList();
             Type[] parameters = Type.getArgumentTypes(method.getSignature());
             Type result = Type.getReturnType(method.getSignature());
-            field(target, accessor, where, method.getName(), parameters, result, code);
+            if (accessor != null) {
+                field(target, accessor, where, method.getName(), parameters, result, code);
+            } else {
+                invoke(target, invoker, where, method, parameters, result, code);
+            }
             code.append(InstructionFactory.createReturn(result));
             MethodGen generated = new MethodGen(Const.ACC_PUBLIC | Const.ACC_SYNTHETIC, result, parameters, null,
                     method.getName(), target.name, code, target.pool);
@@ -90,6 +95,34 @@ final class Accessors {
         short opcode = setter ? (isStatic ? Const.PUTSTATIC : Const.PUTFIELD)
                 : (isStatic ? Const.GETSTATIC : Const.GETFIELD);
         code.append(target.factory.createFieldAccess(target.name, name, type, opcode));
+    }
+
+    private static void invoke(TargetContext target, Annotations invoker, String where, Method method,
+                               Type[] parameters, Type result, InstructionList code) {
+        String name = invoker.string("value", "");
+        if (name.isEmpty()) {
+            name = derive(where, method.getName(), "call", "invoke");
+        }
+        Method found = null;
+        for (Method candidate : target.clazz.getMethods()) {
+            if (candidate.getName().equals(name) && candidate.getSignature().equals(method.getSignature())) {
+                found = candidate;
+            }
+        }
+        if (found == null || name.startsWith("<")) {
+            throw new WeaveException(where + ": " + target.name + " has no method " + name + method.getSignature());
+        }
+        short opcode = Const.INVOKESTATIC;
+        if (!found.isStatic()) {
+            code.append(new ALOAD(0));
+            opcode = found.isPrivate() ? Const.INVOKESPECIAL : Const.INVOKEVIRTUAL;
+        }
+        int slot = 1;
+        for (Type parameter : parameters) {
+            code.append(InstructionFactory.createLoad(parameter, slot));
+            slot += parameter.getSize();
+        }
+        code.append(target.factory.createInvoke(target.name, name, result, parameters, opcode));
     }
 
     private static String derive(String where, String method, String... prefixes) {
