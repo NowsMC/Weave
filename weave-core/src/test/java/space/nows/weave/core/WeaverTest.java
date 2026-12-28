@@ -2,7 +2,7 @@ package space.nows.weave.core;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import space.nows.weave.core.fixture.Greeter;
+import space.nows.weave.core.fixture.player.Greeter;
 
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WeaverTest {
     private static final String FIXTURES = "space.nows.weave.core.fixture.";
-    private static final String PLAYER = FIXTURES + "Player";
+    private static final String PLAYER = FIXTURES + "player.Player";
 
     private final ClassSource source = ClassSource.of(WeaverTest.class.getClassLoader());
 
@@ -76,7 +76,7 @@ class WeaverTest {
 
     @Test
     void injectsAtHeadReturnAndTail() throws Exception {
-        Object player = player("InjectWeave");
+        Object player = player("player.InjectWeave");
         assertEquals(15, call(player, "damage", 5));
         assertEquals(15, call(player, "damage", -1));
         assertEquals(15, call(player, "damage", 5000));
@@ -86,7 +86,7 @@ class WeaverTest {
 
     @Test
     void injectsAroundInvocationsAndCancels() throws Exception {
-        Object player = player("InjectWeave");
+        Object player = player("player.InjectWeave");
         log(player).clear();
         call(player, "greet", "Alex");
         call(player, "greet", "nobody");
@@ -95,7 +95,7 @@ class WeaverTest {
 
     @Test
     void mergesMembersInterfacesLambdasOverwritesAndRedirects() throws Exception {
-        Object player = player("MemberWeave");
+        Object player = player("player.MemberWeave");
         Greeter greeter = (Greeter) player;
         assertEquals("I am Steve #1", greeter.greeting());
         assertEquals("I am Steve #2", greeter.greeting());
@@ -109,7 +109,7 @@ class WeaverTest {
 
     @Test
     void combinesSeveralWeaves() throws Exception {
-        Object player = player("InjectWeave", "MemberWeave");
+        Object player = player("player.InjectWeave", "player.MemberWeave");
         log(player).clear();
         call(player, "greet", "Alex");
         assertEquals(Arrays.asList("hello Alex!", "after greet"), log(player));
@@ -118,7 +118,7 @@ class WeaverTest {
 
     @Test
     void handlesConstructorsStaticTargetsAndStackedInjectors() throws Exception {
-        Object player = player("EdgeWeave");
+        Object player = player("player.EdgeWeave");
         assertEquals(-1, call(player, "twice", 0));
         assertEquals(-2, call(player, "twice", 1));
         assertEquals(8, call(player, "twice", 4));
@@ -127,7 +127,7 @@ class WeaverTest {
 
     @Test
     void leavesOtherClassesUntouched() {
-        Weaver weaver = Weaver.builder().source(source).add(FIXTURES + "InjectWeave").build();
+        Weaver weaver = Weaver.builder().source(source).add(FIXTURES + "player.InjectWeave").build();
         byte[] bytes = {1, 2, 3};
         assertSame(bytes, weaver.transform("com.example.Other", bytes));
         assertArrayEquals(new Object[] {PLAYER}, weaver.targets().toArray());
@@ -135,13 +135,13 @@ class WeaverTest {
 
     @Test
     void reportsMissingInjectionPoint() {
-        WeaveException error = assertThrows(WeaveException.class, () -> player("BrokenWeave"));
+        WeaveException error = assertThrows(WeaveException.class, () -> player("player.BrokenWeave"));
         assertTrue(error.getMessage().contains("found 0"), error.getMessage());
     }
 
     @Test
     void exportsWovenClasses(@TempDir Path directory) throws Exception {
-        Weaver weaver = Weaver.builder().source(source).add(FIXTURES + "InjectWeave").exportTo(directory).build();
+        Weaver weaver = Weaver.builder().source(source).add(FIXTURES + "player.InjectWeave").exportTo(directory).build();
         byte[] woven = weaver.transform(PLAYER, source.find(PLAYER));
         assertArrayEquals(woven, Files.readAllBytes(directory.resolve(PLAYER.replace('.', '/') + ".class")));
     }

@@ -10,8 +10,8 @@ class RetransformTest {
 
     @Test
     void keepsTheShapeOfALoadedClass() throws Exception {
-        Weaver weaver = Weaver.builder().source(source).add(Harness.FIXTURES + "MeterWeave").build();
-        String name = Harness.FIXTURES + "Meter";
+        Weaver weaver = Weaver.builder().source(source).add(Harness.FIXTURES + "retransform.MeterWeave").build();
+        String name = Harness.FIXTURES + "retransform.Meter";
         byte[] original = source.find(name);
         byte[] woven = weaver.retransform(name, original, source);
         Class<?> type = new ClassLoader(Harness.class.getClassLoader()) {
@@ -27,8 +27,8 @@ class RetransformTest {
 
     @Test
     void refusesWeavesThatAddMembers() throws Exception {
-        Weaver weaver = Weaver.builder().source(source).add(Harness.FIXTURES + "StateWeave").build();
-        String name = Harness.FIXTURES + "Counter";
+        Weaver weaver = Weaver.builder().source(source).add(Harness.FIXTURES + "member.StateWeave").build();
+        String name = Harness.FIXTURES + "member.Counter";
         byte[] original = source.find(name);
         assertThrows(WeaveException.class, () -> weaver.retransform(name, original, source));
     }

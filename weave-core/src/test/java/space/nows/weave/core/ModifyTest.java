@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class ModifyTest {
     @Test
     void modifiesConstantsArgumentsAndReturnValues() throws Exception {
-        Class<?> type = Harness.weave("Calculator", "ModifyWeave");
+        Class<?> type = Harness.weave("modify.Calculator", "modify.ModifyWeave");
         Object calculator = type.getConstructor().newInstance();
         assertEquals(102, Harness.call(calculator, "scaled", 5));
         assertEquals("<42x", Harness.call(calculator, "label", "x"));

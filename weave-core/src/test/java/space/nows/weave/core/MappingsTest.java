@@ -12,7 +12,7 @@ import java.util.Arrays;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class MappingsTest {
-    private static final String PACKAGE = "space.nows.weave.core.fixture.";
+    private static final String PACKAGE = "space.nows.weave.core.fixture.mapping.";
     private static final String INTERNAL = PACKAGE.replace('.', '/');
 
     @Test
