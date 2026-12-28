@@ -1,8 +1,10 @@
 package space.nows.weave.agent;
 
 import space.nows.weave.core.ClassSource;
+import space.nows.weave.core.Mappings;
 import space.nows.weave.core.Weaver;
 
+import java.io.IOException;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.nio.file.Paths;
@@ -15,9 +17,18 @@ public final class WeaveAgent {
     public static void premain(String arguments, Instrumentation instrumentation) {
         boolean strict = false;
         String export = null;
+        String mappings = null;
+        String[] namespaces = {null, null};
         for (String option : (arguments == null ? "" : arguments).split(",")) {
             if (option.equals("strict")) {
                 strict = true;
+            } else if (option.startsWith("mappings=")) {
+                mappings = option.substring("mappings=".length());
+            } else if (option.startsWith("namespaces=")) {
+                namespaces = option.substring("namespaces=".length()).split(":", 2);
+                if (namespaces.length != 2) {
+                    throw new IllegalArgumentException("Use namespaces=from:to");
+                }
             } else if (option.startsWith("export=")) {
                 export = option.substring("export=".length());
             } else if (!option.isEmpty()) {
@@ -28,6 +39,13 @@ public final class WeaveAgent {
         Weaver.Builder builder = Weaver.builder().source(ClassSource.of(system)).discover(system);
         if (export != null) {
             builder.exportTo(Paths.get(export));
+        }
+        if (mappings != null) {
+            try {
+                builder.mappings(Mappings.load(Paths.get(mappings), namespaces[0], namespaces[1]));
+            } catch (IOException e) {
+                throw new IllegalArgumentException("Cannot read mappings " + mappings, e);
+            }
         }
         Weaver weaver = builder.build();
         if (!weaver.targets().isEmpty()) {
