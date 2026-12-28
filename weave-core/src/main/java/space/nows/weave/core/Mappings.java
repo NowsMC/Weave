@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import space.nows.weave.core.internal.mapping.MappingTable;
 import space.nows.weave.core.internal.mapping.ProguardParser;
@@ -28,7 +29,7 @@ public final class Mappings {
     public static Mappings load(Path file, String from, String to) throws IOException {
         try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             String first = reader.readLine();
-            if (first == null || !first.startsWith("tiny\t")) {
+            if (first == null || !withoutBom(first).startsWith("tiny\t")) {
                 return proguard(file);
             }
         }
@@ -39,11 +40,24 @@ public final class Mappings {
     }
 
     static Mappings proguard(List<String> lines) {
-        return new Mappings(ProguardParser.parse(lines));
+        return new Mappings(ProguardParser.parse(withoutBom(lines)));
     }
 
     static Mappings tiny(List<String> lines, String from, String to) {
-        return new Mappings(TinyParser.parse(lines, from, to));
+        return new Mappings(TinyParser.parse(withoutBom(lines), from, to));
+    }
+
+    private static String withoutBom(String line) {
+        return line.startsWith("\uFEFF") ? line.substring(1) : line;
+    }
+
+    private static List<String> withoutBom(List<String> lines) {
+        if (lines.isEmpty()) {
+            return lines;
+        }
+        List<String> result = new ArrayList<>(lines);
+        result.set(0, withoutBom(result.get(0)));
+        return result;
     }
 
     public String runtimeClass(String named) {

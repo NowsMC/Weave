@@ -22,7 +22,7 @@ public final class WeaveIndex {
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                         indexes.nextElement().openStream(), StandardCharsets.UTF_8))) {
                     for (String line = reader.readLine(); line != null; line = reader.readLine()) {
-                        String name = line.split("#", 2)[0].trim();
+                        String name = line.replace("\uFEFF", "").split("#", 2)[0].trim();
                         if (!name.isEmpty()) {
                             names.add(name);
                         }
