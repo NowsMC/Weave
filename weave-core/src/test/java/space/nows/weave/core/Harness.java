@@ -15,8 +15,10 @@ final class Harness {
         for (String weave : weaves) {
             builder.add(FIXTURES + weave);
         }
-        Weaver weaver = builder.build();
-        String woven = FIXTURES + target;
+        return load(builder.build(), source, FIXTURES + target);
+    }
+
+    static Class<?> load(Weaver weaver, ClassSource source, String woven) throws ClassNotFoundException {
         ClassLoader loader = new ClassLoader(Harness.class.getClassLoader()) {
             @Override
             protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
