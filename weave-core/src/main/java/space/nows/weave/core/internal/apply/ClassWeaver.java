@@ -348,16 +348,16 @@ public final class ClassWeaver {
                                 originals.get(code.method.getName() + code.method.getSignature()));
                         break;
                     case MODIFY_ARG:
-                        ModifyApplier.argument(target, handler, code);
+                        ArgumentModifier.apply(target, handler, code);
                         break;
                     case MODIFY_CONSTANT:
-                        ModifyApplier.constant(target, handler, code);
+                        ConstantModifier.apply(target, handler, code);
                         break;
                     case MODIFY_RETURN:
-                        ModifyApplier.returnValue(target, handler, code);
+                        ReturnValueModifier.apply(target, handler, code);
                         break;
                     case MODIFY_VARIABLE:
-                        ModifyApplier.variable(target, handler, code,
+                        VariableModifier.apply(target, handler, code,
                                 originals.get(code.method.getName() + code.method.getSignature()));
                         break;
                     case WRAP:
