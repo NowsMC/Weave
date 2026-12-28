@@ -26,18 +26,18 @@ final class ConstantImporter {
     private final ConstantPool from;
     private final ConstantPoolGen to;
     private final String weaveName;
-    private final String targetName;
+    private final ClassNames names;
     private final Map<String, String> renames;
     private final BootstrapMethodTable bootstraps;
     private final BootstrapMethod[] sourceBootstraps;
     private final Map<Integer, Integer> imported = new HashMap<>();
 
-    ConstantImporter(ConstantPool from, ConstantPoolGen to, String weaveName, String targetName,
+    ConstantImporter(ConstantPool from, ConstantPoolGen to, String weaveName, ClassNames names,
                      Map<String, String> renames, BootstrapMethodTable bootstraps, BootstrapMethod[] sourceBootstraps) {
         this.from = from;
         this.to = to;
         this.weaveName = weaveName;
-        this.targetName = targetName;
+        this.names = names;
         this.renames = renames;
         this.bootstraps = bootstraps;
         this.sourceBootstraps = sourceBootstraps;
@@ -105,10 +105,6 @@ final class ConstantImporter {
         if (owner.equals(weaveName)) {
             name = renames.getOrDefault(name + descriptor, name);
         }
-        if (owner.startsWith(weaveName + "$")) {
-            throw new WeaveException("Weave " + weaveName + " uses the nested class " + owner
-                    + "; anonymous and inner classes are not supported inside weaves");
-        }
         owner = remapClass(owner);
         descriptor = remapDescriptor(descriptor);
         switch (ref.getTag()) {
@@ -125,15 +121,11 @@ final class ConstantImporter {
         return ((ConstantUtf8) from.getConstant(index)).getBytes();
     }
 
-    private String remapClass(String name) {
-        if (name.startsWith(weaveName + "$")) {
-            throw new WeaveException("Weave " + weaveName + " uses the nested class " + name
-                    + "; anonymous and inner classes are not supported inside weaves");
-        }
-        return name.equals(weaveName) ? targetName : remapDescriptor(name);
+    String remapClass(String name) {
+        return names.internal(name);
     }
 
     String remapDescriptor(String descriptor) {
-        return descriptor.replace("L" + weaveName + ";", "L" + targetName + ";");
+        return names.descriptor(descriptor);
     }
 }

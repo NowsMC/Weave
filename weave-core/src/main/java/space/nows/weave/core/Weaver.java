@@ -1,6 +1,7 @@
 package space.nows.weave.core;
 
 import space.nows.weave.core.internal.apply.ClassWeaver;
+import space.nows.weave.core.internal.apply.WovenClass;
 import space.nows.weave.core.internal.model.WeaveClass;
 import space.nows.weave.core.internal.model.WeaveReader;
 
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class Weaver {
     public static final String INDEX_RESOURCE = "META-INF/weaves";
@@ -28,6 +30,8 @@ public final class Weaver {
     private final Map<String, List<WeaveClass>> byTarget;
     private final ClassSource source;
     private final Path export;
+    private final Map<String, Map<String, byte[]>> generated = new ConcurrentHashMap<>();
+    private final Map<String, byte[]> generatedByName = new ConcurrentHashMap<>();
 
     private Weaver(Map<String, List<WeaveClass>> byTarget, ClassSource source, Path export) {
         this.byTarget = byTarget;
@@ -43,6 +47,15 @@ public final class Weaver {
         return Collections.unmodifiableSet(byTarget.keySet());
     }
 
+    public Map<String, byte[]> generatedClasses(String targetName) {
+        return generated.getOrDefault(targetName, Collections.emptyMap());
+    }
+
+    public byte[] generatedClass(String name) {
+        byte[] bytes = generatedByName.get(name);
+        return bytes == null ? null : bytes.clone();
+    }
+
     public byte[] transform(String className, byte[] classBytes) {
         return transform(className, classBytes, source);
     }
@@ -53,11 +66,15 @@ public final class Weaver {
             return classBytes;
         }
         try {
-            byte[] result = ClassWeaver.weave(className, classBytes, weaves, hierarchy);
+            WovenClass woven = ClassWeaver.weave(className, classBytes, weaves, hierarchy);
+            byte[] result = woven.bytes();
+            generated.put(className, woven.generated());
+            generatedByName.putAll(woven.generated());
             if (export != null) {
-                Path file = export.resolve(className.replace('.', '/') + ".class");
-                Files.createDirectories(file.getParent());
-                Files.write(file, result);
+                write(className, result);
+                for (Map.Entry<String, byte[]> entry : woven.generated().entrySet()) {
+                    write(entry.getKey(), entry.getValue());
+                }
             }
             return result;
         } catch (WeaveException e) {
@@ -65,6 +82,12 @@ public final class Weaver {
         } catch (IOException | RuntimeException e) {
             throw new WeaveException("Failed to weave " + className + ": " + e.getMessage(), e);
         }
+    }
+
+    private void write(String className, byte[] bytes) throws IOException {
+        Path file = export.resolve(className.replace('.', '/') + ".class");
+        Files.createDirectories(file.getParent());
+        Files.write(file, bytes);
     }
 
     public static final class Builder {

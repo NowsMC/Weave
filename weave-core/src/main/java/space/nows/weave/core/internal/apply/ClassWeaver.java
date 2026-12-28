@@ -23,6 +23,7 @@ import org.apache.bcel.generic.ConstantPoolGen;
 import org.apache.bcel.generic.FieldGen;
 import org.apache.bcel.generic.InstructionHandle;
 import org.apache.bcel.generic.MethodGen;
+import org.apache.bcel.generic.ObjectType;
 import org.apache.bcel.generic.Type;
 import space.nows.weave.core.ClassSource;
 import space.nows.weave.core.WeaveException;
@@ -40,29 +41,37 @@ public final class ClassWeaver {
     private final List<Initializers.Block> instanceBlocks = new ArrayList<>();
     private final List<Initializers.Block> staticBlocks = new ArrayList<>();
 
+    private final Map<String, byte[]> generated = new LinkedHashMap<>();
+    private final ClassSource lookup;
+
     private final Set<String> dirty = new HashSet<>();
     private final Set<String> overwritten = new HashSet<>();
     private int counter;
 
-    private ClassWeaver(TargetContext target) {
+    private ClassWeaver(TargetContext target, ClassSource lookup) {
+        this.lookup = lookup;
         this.target = target;
         this.bootstraps = new BootstrapMethodTable(target.clazz);
     }
 
-    public static byte[] weave(String className, byte[] classBytes, List<WeaveClass> weaves,
+    public static WovenClass weave(String className, byte[] classBytes, List<WeaveClass> weaves,
                                ClassSource hierarchy) throws IOException {
         JavaClass original = WeaveReader.parse(className, classBytes);
         if (original.isInterface()) {
             throw new WeaveException(className + ": weaving into an interface is not supported");
         }
+        Map<String, byte[]> generated = new LinkedHashMap<>();
+        ClassSource lookup = name -> generated.containsKey(name) ? generated.get(name) : hierarchy.find(name);
         ClassWeaver weaver = new ClassWeaver(new TargetContext(className, new ClassGen(original),
-                new TypeResolver(hierarchy, className, original.getSuperclassName())));
+                new TypeResolver(lookup, className, original.getSuperclassName())), hierarchy);
         for (WeaveClass weave : weaves) {
             weaver.merge(weave);
         }
         weaver.applyHandlers();
+        generated.putAll(weaver.generated);
         Initializers.apply(weaver.target, weaver.instanceBlocks, weaver.staticBlocks, weaver.dirty);
-        return weaver.finish();
+        byte[] result = weaver.finish();
+        return new WovenClass(result, weaver.generated);
     }
 
     private void merge(WeaveClass weave) throws IOException {
@@ -161,8 +170,12 @@ public final class ClassWeaver {
         }
 
         BootstrapMethod[] sourceBootstraps = BootstrapMethodTable.of(source.getAttributes());
+        NestedClasses nested = NestedClasses.find(source, lookup);
+        ClassNames names = new ClassNames();
+        names.add(weave.name().replace('.', '/'), target.name.replace('.', '/'));
+        nested.declareNames(names, target.name.replace('.', '/'));
         ConstantImporter importer = new ConstantImporter(source.getConstantPool(), target.pool,
-                weave.name().replace('.', '/'), target.name.replace('.', '/'), renames, bootstraps, sourceBootstraps);
+                weave.name().replace('.', '/'), names, renames, bootstraps, sourceBootstraps);
 
         for (Map.Entry<Field, String> entry : fields.entrySet()) {
             addField(source, entry.getKey(), entry.getValue(), importer);
@@ -182,8 +195,9 @@ public final class ClassWeaver {
             Initializers.collectStatic(transplant(source, method, method.getName(), importer), staticBlocks);
         }
         for (String name : source.getInterfaceNames()) {
-            clazz.addInterface(name);
+            clazz.addInterface(names.internal(name.replace('.', '/')).replace('/', '.'));
         }
+        generated.putAll(nested.generate(names, renames, clazz));
     }
 
     private void overwrite(WeaveClass weave, JavaClass source, Method method, ConstantImporter importer) {
@@ -231,6 +245,12 @@ public final class ClassWeaver {
                     CPInstruction instruction = (CPInstruction) handle.getInstruction();
                     instruction.setIndex(importer.copy(instruction.getIndex()));
                 }
+            }
+        }
+        for (CodeExceptionGen handler : copy.getExceptionHandlers()) {
+            if (handler.getCatchType() != null) {
+                String caught = handler.getCatchType().getClassName().replace('.', '/');
+                handler.setCatchType(new ObjectType(importer.remapClass(caught).replace('/', '.')));
             }
         }
         String descriptor = importer.remapDescriptor(method.getSignature());
