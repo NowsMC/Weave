@@ -56,6 +56,9 @@ final class WrapApplier {
         }
 
         String next = original(instruction, operands, capture);
+        for (int i = handlers.size() - 1; i > 0; i--) {
+            next = link(handlers.get(i), operands, next, capture);
+        }
 
         InstructionList block = new InstructionList();
         int[] slots = new int[operands.consumed.size()];
@@ -98,6 +101,17 @@ final class WrapApplier {
         InstructionList body = new InstructionList();
         unpack(body, operands.consumed, capture ? 1 : 0);
         body.append(instruction.copy());
+        return bridge(body, operands.produced, capture);
+    }
+
+    private String link(Handler handler, Operands operands, String next, boolean capture) {
+        InstructionList body = new InstructionList();
+        if (!handler.method.isStatic()) {
+            body.append(new ALOAD(0));
+        }
+        unpack(body, operands.consumed, capture ? 1 : 0);
+        operation(body, next, capture);
+        target.invokeMerged(body, handler.method, handler.mergedName);
         return bridge(body, operands.produced, capture);
     }
 
