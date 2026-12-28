@@ -11,7 +11,8 @@ final class Handler {
         MODIFY_ARG("ModifyArg"),
         MODIFY_CONSTANT("ModifyConstant"),
         MODIFY_RETURN("ModifyReturnValue"),
-        REDIRECT("Redirect");
+        REDIRECT("Redirect"),
+        WRAP("Wrap");
 
         final String annotation;
 

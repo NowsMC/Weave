@@ -258,6 +258,8 @@ public final class ClassWeaver {
         Map<String, Code> edited = new LinkedHashMap<>();
         Map<String, Method> originals = new HashMap<>();
         Set<InstructionHandle> redirected = new HashSet<>();
+        Map<InstructionHandle, List<Handler>> wraps = new LinkedHashMap<>();
+        Map<InstructionHandle, Code> wrapped = new HashMap<>();
         for (Handler.Kind kind : Handler.Kind.values()) {
             for (Handler handler : handlers) {
                 if (handler.kind != kind) {
@@ -278,10 +280,17 @@ public final class ClassWeaver {
                     case MODIFY_RETURN:
                         ModifyApplier.returnValue(target, handler, code);
                         break;
+                    case WRAP:
+                        collectWrap(handler, code, redirected, wraps, wrapped);
+                        break;
                     default:
                         RedirectApplier.apply(target, handler, code, redirected);
                 }
             }
+        }
+        WrapApplier wrapper = new WrapApplier(target, bootstraps, dirty, () -> counter++);
+        for (Map.Entry<InstructionHandle, List<Handler>> entry : wraps.entrySet()) {
+            wrapper.wrap(wrapped.get(entry.getKey()), entry.getKey(), entry.getValue());
         }
         for (Map.Entry<String, Code> entry : edited.entrySet()) {
             MethodGen method = entry.getValue().method;
@@ -290,6 +299,24 @@ public final class ClassWeaver {
             method.setMaxStack();
             target.clazz.replaceMethod(originals.get(entry.getKey()), method.getMethod());
             dirty.add(entry.getKey());
+        }
+    }
+
+    private void collectWrap(Handler handler, Code code, Set<InstructionHandle> redirected,
+                             Map<InstructionHandle, List<Handler>> wraps, Map<InstructionHandle, Code> wrapped) {
+        Annotations at = handler.annotation.nested("at");
+        String kind = at.enumName("value", "");
+        if (!kind.equals("INVOKE") && !kind.equals("FIELD")) {
+            throw handler.error("@Wrap needs @At INVOKE or FIELD");
+        }
+        List<InstructionHandle> points = Points.find(code, at, target.pool);
+        handler.checkRequired(points.size(), Points.describe(code, at, target.pool));
+        for (InstructionHandle point : points) {
+            if (redirected.contains(point)) {
+                throw handler.error("a @Redirect already replaced this instruction");
+            }
+            wraps.computeIfAbsent(point, key -> new ArrayList<>()).add(handler);
+            wrapped.put(point, code);
         }
     }
 
