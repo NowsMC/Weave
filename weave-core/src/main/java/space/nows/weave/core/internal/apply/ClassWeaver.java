@@ -60,8 +60,8 @@ public final class ClassWeaver {
     public static WovenClass weave(String className, byte[] classBytes, List<WeaveClass> weaves,
                                ClassSource hierarchy, Mappings mappings) throws IOException {
         JavaClass original = WeaveReader.parse(className, classBytes);
-        if (original.isInterface()) {
-            throw new WeaveException(className + ": weaving into an interface is not supported");
+        if (original.isInterface() && original.getMajor() < Const.MAJOR_1_8) {
+            throw new WeaveException(className + ": interface targets must be compiled for Java 8 or newer");
         }
         Map<String, byte[]> generated = new LinkedHashMap<>();
         ClassSource lookup = name -> generated.containsKey(name) ? generated.get(name) : hierarchy.find(name);
@@ -72,9 +72,41 @@ public final class ClassWeaver {
         }
         weaver.applyHandlers();
         generated.putAll(weaver.generated);
+        if (weaver.target.clazz.isInterface() && !weaver.instanceBlocks.isEmpty()) {
+            throw new WeaveException(className + ": instance initializers cannot be merged into an interface");
+        }
         Initializers.apply(weaver.target, weaver.instanceBlocks, weaver.staticBlocks, weaver.dirty);
+        if (weaver.target.clazz.isInterface()) {
+            weaver.adaptToInterface();
+        }
         byte[] result = weaver.finish();
         return new WovenClass(result, weaver.generated);
+    }
+
+    private void adaptToInterface() {
+        ClassGen clazz = target.clazz;
+        for (Field field : clazz.getFields()) {
+            if (!field.isPublic()) {
+                field.setAccessFlags(field.getAccessFlags() & ~(Const.ACC_PRIVATE | Const.ACC_PROTECTED)
+                        | Const.ACC_PUBLIC);
+            }
+        }
+        for (Method method : clazz.getMethods()) {
+            if (!method.isPrivate() && !method.getName().startsWith("<")) {
+                method.setAccessFlags(method.getAccessFlags() & ~Const.ACC_PROTECTED | Const.ACC_PUBLIC);
+            }
+        }
+        Set<String> privates = InterfaceTargets.privateMethods(clazz);
+        dirty.addAll(InterfaceTargets.adapt(clazz, target.name, privates));
+        for (Map.Entry<String, byte[]> entry : generated.entrySet()) {
+            try {
+                ClassGen nested = new ClassGen(WeaveReader.parse(entry.getKey(), entry.getValue()));
+                InterfaceTargets.adapt(nested, target.name, privates);
+                entry.setValue(nested.getJavaClass().getBytes());
+            } catch (IOException e) {
+                throw new WeaveException("Cannot adapt " + entry.getKey(), e);
+            }
+        }
     }
 
     private void merge(WeaveClass weave) throws IOException {
@@ -115,6 +147,10 @@ public final class ClassWeaver {
                 }
                 name = uniqueName(name);
                 renames.put(key, name);
+            }
+            if (clazz.isInterface() && (!field.isStatic() || !field.isFinal())) {
+                throw new WeaveException(weave.name() + ": field '" + field.getName()
+                        + "' must be static final in an interface target");
             }
             fields.put(field, name);
         }
