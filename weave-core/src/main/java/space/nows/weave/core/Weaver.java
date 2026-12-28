@@ -1,21 +1,17 @@
 package space.nows.weave.core;
 
+import space.nows.weave.core.internal.model.WeaveIndex;
 import space.nows.weave.core.internal.apply.ClassWeaver;
 import space.nows.weave.core.internal.apply.WovenClass;
 import space.nows.weave.core.internal.model.WeaveClass;
 import space.nows.weave.core.internal.model.WeaveReader;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -135,22 +131,7 @@ public final class Weaver {
         }
 
         public Builder discover(ClassLoader loader) {
-            try {
-                Enumeration<URL> indexes = loader.getResources(INDEX_RESOURCE);
-                while (indexes.hasMoreElements()) {
-                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                            indexes.nextElement().openStream(), StandardCharsets.UTF_8))) {
-                        for (String line = reader.readLine(); line != null; line = reader.readLine()) {
-                            String name = line.split("#", 2)[0].trim();
-                            if (!name.isEmpty()) {
-                                names.add(name);
-                            }
-                        }
-                    }
-                }
-            } catch (IOException e) {
-                throw new WeaveException("Cannot read " + INDEX_RESOURCE, e);
-            }
+            names.addAll(WeaveIndex.read(loader, INDEX_RESOURCE));
             return this;
         }
 
