@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.apache.bcel.classfile.Method;
+import org.apache.bcel.generic.IINC;
 import org.apache.bcel.generic.Instruction;
 import org.apache.bcel.generic.InstructionFactory;
 import org.apache.bcel.generic.InstructionHandle;
@@ -42,7 +43,9 @@ public final class VariableModifier {
             WeaveException rejected = null;
             for (int i = 0; i < code.original.length; i++) {
                 Instruction instruction = code.original[i].getInstruction();
-                if (!(store ? instruction instanceof StoreInstruction : instruction instanceof LoadInstruction)) {
+                boolean matches = store ? instruction instanceof StoreInstruction || instruction instanceof IINC
+                        : instruction instanceof LoadInstruction;
+                if (!matches) {
                     continue;
                 }
                 InstructionHandle state = code.original[store && i + 1 < code.original.length ? i + 1 : i];
