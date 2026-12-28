@@ -1,5 +1,6 @@
 package space.nows.weave.core.internal.apply;
 
+import org.apache.bcel.classfile.Attribute;
 import org.apache.bcel.generic.BranchInstruction;
 import org.apache.bcel.generic.CodeExceptionGen;
 import org.apache.bcel.generic.InstructionHandle;
@@ -68,6 +69,13 @@ final class Code {
                     handler.setHandlerPC(start);
                 }
             }
+        }
+    }
+
+    static void removeDebugTables(MethodGen method) {
+        method.removeLocalVariables();
+        for (Attribute attribute : method.getCodeAttributes()) {
+            method.removeCodeAttribute(attribute);
         }
     }
 }

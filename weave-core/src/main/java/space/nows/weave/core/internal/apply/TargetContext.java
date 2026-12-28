@@ -17,6 +17,7 @@ final class TargetContext {
 
     final TypeResolver types;
     Selectors selectors = new Selectors(null);
+    private int counter;
 
     TargetContext(String name, ClassGen clazz, TypeResolver types) {
         this.types = types;
@@ -32,5 +33,35 @@ final class TargetContext {
                 Type.getReturnType(descriptor),
                 Type.getArgumentTypes(descriptor),
                 method.isStatic() ? Const.INVOKESTATIC : Const.INVOKESPECIAL));
+    }
+
+    int nextId() {
+        return counter++;
+    }
+
+    String uniqueName(String name) {
+        String candidate;
+        do {
+            candidate = "weave$" + nextId() + "$" + name.replace("weave$", "");
+        } while (clazz.containsField(candidate) != null || hasMethodNamed(candidate));
+        return candidate;
+    }
+
+    private boolean hasMethodNamed(String name) {
+        for (Method method : clazz.getMethods()) {
+            if (method.getName().equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    Method findMethod(String name, String descriptor) {
+        for (Method method : clazz.getMethods()) {
+            if (method.getName().equals(name) && method.getSignature().equals(descriptor)) {
+                return method;
+            }
+        }
+        return null;
     }
 }
