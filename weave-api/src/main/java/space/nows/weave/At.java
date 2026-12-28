@@ -21,7 +21,11 @@ public @interface At {
 
         FIELD,
 
-        NEW
+        NEW,
+
+        STORE,
+
+        LOAD
     }
 
     enum Shift { BEFORE, AFTER }

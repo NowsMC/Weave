@@ -356,6 +356,10 @@ public final class ClassWeaver {
                     case MODIFY_RETURN:
                         ModifyApplier.returnValue(target, handler, code);
                         break;
+                    case MODIFY_VARIABLE:
+                        ModifyApplier.variable(target, handler, code,
+                                originals.get(code.method.getName() + code.method.getSignature()));
+                        break;
                     case WRAP:
                         collectWrap(handler, code, redirected, wraps, wrapped);
                         break;

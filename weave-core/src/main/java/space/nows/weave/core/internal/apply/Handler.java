@@ -11,6 +11,7 @@ final class Handler {
         MODIFY_ARG("ModifyArg"),
         MODIFY_CONSTANT("ModifyConstant"),
         MODIFY_RETURN("ModifyReturnValue"),
+        MODIFY_VARIABLE("ModifyVariable"),
         REDIRECT("Redirect"),
         WRAP("Wrap");
 

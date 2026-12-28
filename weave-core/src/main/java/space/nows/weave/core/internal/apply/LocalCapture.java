@@ -18,7 +18,7 @@ final class LocalCapture {
     final Type type;
     private final Annotations annotation;
 
-    private LocalCapture(Type type, Annotations annotation) {
+    LocalCapture(Type type, Annotations annotation) {
         this.type = type;
         this.annotation = annotation;
     }

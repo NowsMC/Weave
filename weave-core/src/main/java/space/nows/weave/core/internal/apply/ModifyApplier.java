@@ -1,6 +1,11 @@
 package space.nows.weave.core.internal.apply;
 
 import org.apache.bcel.Const;
+import org.apache.bcel.classfile.Method;
+import org.apache.bcel.generic.LoadInstruction;
+import org.apache.bcel.generic.LocalVariableInstruction;
+import org.apache.bcel.generic.StoreInstruction;
+import space.nows.weave.core.WeaveException;
 import org.apache.bcel.generic.ALOAD;
 import org.apache.bcel.generic.ConstantPoolGen;
 import org.apache.bcel.generic.ConstantPushInstruction;
@@ -18,6 +23,8 @@ import space.nows.weave.core.internal.model.Annotations;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 
 final class ModifyApplier {
@@ -53,6 +60,64 @@ final class ModifyApplier {
                 block.append(InstructionFactory.createLoad(arguments[i], slots[i]));
             }
             code.insertBefore(point, block);
+        }
+    }
+
+    static void variable(TargetContext target, Handler handler, Code code, Method original) {
+        Type[] parameters = handler.method.getArgumentTypes();
+        if (parameters.length != 1) {
+            throw handler.error("handler must take and return the variable");
+        }
+        Type type = parameters[0];
+        checkUnary(handler, code, type);
+        Annotations at = handler.annotation.nested("at");
+        String kind = at.enumName("value", "");
+        LocalCapture capture = new LocalCapture(type, handler.annotation);
+        boolean store = kind.equals("STORE");
+        boolean access = store || kind.equals("LOAD");
+        Map<InstructionHandle, Integer> slots = new LinkedHashMap<>();
+        if (access) {
+            WeaveException rejected = null;
+            for (int i = 0; i < code.original.length; i++) {
+                Instruction instruction = code.original[i].getInstruction();
+                if (!(store ? instruction instanceof StoreInstruction : instruction instanceof LoadInstruction)) {
+                    continue;
+                }
+                InstructionHandle state = code.original[store && i + 1 < code.original.length ? i + 1 : i];
+                int index = ((LocalVariableInstruction) instruction).getIndex();
+                try {
+                    if (capture.slot(target, handler, code, original, state) == index) {
+                        slots.put(code.original[i], index);
+                    }
+                } catch (WeaveException e) {
+                    rejected = e;
+                }
+            }
+            if (slots.isEmpty() && rejected != null && handler.annotation.integer("require", 1) > 0) {
+                throw rejected;
+            }
+        } else {
+            for (InstructionHandle point : Points.find(target, code, at)) {
+                slots.put(point, capture.slot(target, handler, code, original, point));
+            }
+        }
+        List<InstructionHandle> points = new ArrayList<>(slots.keySet());
+        if (access) {
+            points = ordinal(at.integer("ordinal", -1), points);
+        }
+        handler.checkRequired(points.size());
+        for (InstructionHandle point : points) {
+            InstructionList block = new InstructionList();
+            block.append(InstructionFactory.createLoad(type, slots.get(point)));
+            modify(target, handler, code, type, block);
+            block.append(InstructionFactory.createStore(type, slots.get(point)));
+            if (store) {
+                code.appendAfter(point, block);
+            } else if (kind.equals("HEAD")) {
+                code.instructions.insert(point, block);
+            } else {
+                code.insertBefore(point, block);
+            }
         }
     }
 
@@ -148,7 +213,10 @@ final class ModifyApplier {
     }
 
     private static List<InstructionHandle> ordinal(Handler handler, List<InstructionHandle> points) {
-        int ordinal = handler.annotation.integer("ordinal", -1);
+        return ordinal(handler.annotation.integer("ordinal", -1), points);
+    }
+
+    private static List<InstructionHandle> ordinal(int ordinal, List<InstructionHandle> points) {
         if (ordinal < 0) {
             return points;
         }
