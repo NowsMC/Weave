@@ -1,91 +1,100 @@
 package space.nows.weave.agent;
 
 import space.nows.weave.core.ClassSource;
-import space.nows.weave.core.Mappings;
 import space.nows.weave.core.Weaver;
 
 import java.io.IOException;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
-import java.nio.file.Paths;
+import java.lang.instrument.UnmodifiableClassException;
 import java.security.ProtectionDomain;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.jar.JarFile;
 
 public final class WeaveAgent {
     private WeaveAgent() {
     }
 
-    public static void premain(String arguments, Instrumentation instrumentation) {
-        boolean strict = false;
-        String export = null;
-        String mappings = null;
-        String[] namespaces = {null, null};
-        for (String option : (arguments == null ? "" : arguments).split(",")) {
-            if (option.equals("strict")) {
-                strict = true;
-            } else if (option.startsWith("mappings=")) {
-                mappings = option.substring("mappings=".length());
-            } else if (option.startsWith("namespaces=")) {
-                namespaces = option.substring("namespaces=".length()).split(":", 2);
-                if (namespaces.length != 2) {
-                    throw new IllegalArgumentException("Use namespaces=from:to");
-                }
-            } else if (option.startsWith("export=")) {
-                export = option.substring("export=".length());
-            } else if (!option.isEmpty()) {
-                throw new IllegalArgumentException("Unknown Weave agent option: " + option);
+    public static void premain(String arguments, Instrumentation instrumentation) throws IOException {
+        AgentOptions options = AgentOptions.parse(arguments);
+        Weaver weaver = prepare(options, instrumentation);
+        instrumentation.addTransformer(
+                new Transformer(weaver, new ClassDefiner(instrumentation), options.strict, false));
+    }
+
+    public static void agentmain(String arguments, Instrumentation instrumentation)
+            throws IOException, UnmodifiableClassException {
+        AgentOptions options = AgentOptions.parse(arguments);
+        Weaver weaver = prepare(options, instrumentation);
+        Transformer transformer = new Transformer(weaver, new ClassDefiner(instrumentation), false, true);
+        instrumentation.addTransformer(transformer, true);
+        List<Class<?>> loaded = new ArrayList<>();
+        for (Class<?> type : instrumentation.getAllLoadedClasses()) {
+            if (weaver.targets(type.getName()) && instrumentation.isModifiableClass(type)) {
+                loaded.add(type);
             }
         }
-        ClassLoader system = ClassLoader.getSystemClassLoader();
-        Weaver.Builder builder = Weaver.builder().source(ClassSource.of(system)).discover(system);
-        if (export != null) {
-            builder.exportTo(Paths.get(export));
+        if (!loaded.isEmpty()) {
+            instrumentation.retransformClasses(loaded.toArray(new Class<?>[0]));
         }
-        if (mappings != null) {
-            try {
-                builder.mappings(Mappings.load(Paths.get(mappings), namespaces[0], namespaces[1]));
-            } catch (IOException e) {
-                throw new IllegalArgumentException("Cannot read mappings " + mappings, e);
-            }
+        if (transformer.failure != null) {
+            throw transformer.failure;
         }
-        Weaver weaver = builder.build();
-        if (!weaver.targets().isEmpty()) {
-            instrumentation.addTransformer(new Transformer(weaver, new ClassDefiner(instrumentation), strict));
+    }
+
+    private static Weaver prepare(AgentOptions options, Instrumentation instrumentation) throws IOException {
+        for (String path : options.weaves) {
+            instrumentation.appendToSystemClassLoaderSearch(new JarFile(path));
         }
+        return options.weaver(ClassLoader.getSystemClassLoader());
     }
 
     private static final class Transformer implements ClassFileTransformer {
         private final Weaver weaver;
         private final ClassDefiner definer;
         private final boolean strict;
+        private final boolean attached;
+        private volatile RuntimeException failure;
 
-        Transformer(Weaver weaver, ClassDefiner definer, boolean strict) {
-            this.definer = definer;
+        Transformer(Weaver weaver, ClassDefiner definer, boolean strict, boolean attached) {
             this.weaver = weaver;
+            this.definer = definer;
             this.strict = strict;
+            this.attached = attached;
         }
 
         @Override
-        public byte[] transform(ClassLoader loader, String internalName, Class<?> redefined,
-                                ProtectionDomain domain, byte[] bytes) {
-            if (internalName == null || redefined != null) {
+        public byte[] transform(ClassLoader loader, String internalName, Class<?> classBeingRedefined,
+                                ProtectionDomain protectionDomain, byte[] bytes) {
+            if (internalName == null) {
                 return null;
             }
             String name = internalName.replace('/', '.');
-            if (!weaver.targets().contains(name)) {
+            if (!weaver.targets(name)) {
                 return null;
             }
             try {
+                if (attached) {
+                    return weaver.retransform(name, bytes, ClassSource.of(loader));
+                }
                 byte[] result = weaver.transform(name, bytes, ClassSource.of(loader));
                 definer.define(loader, weaver.generatedClasses(name));
                 return result;
-            } catch (Throwable failure) {
-                System.err.println("[weave] " + failure.getMessage());
-                failure.printStackTrace();
-                if (strict) {
-                    Runtime.getRuntime().halt(70);
-                }
-                return null;
+            } catch (ReflectiveOperationException e) {
+                return fail(new IllegalStateException("Cannot define classes generated for " + name, e));
+            } catch (RuntimeException e) {
+                return fail(e);
             }
+        }
+
+        private byte[] fail(RuntimeException e) {
+            System.err.println("[weave] " + e.getMessage());
+            if (strict) {
+                Runtime.getRuntime().halt(1);
+            }
+            failure = e;
+            return null;
         }
     }
 }
