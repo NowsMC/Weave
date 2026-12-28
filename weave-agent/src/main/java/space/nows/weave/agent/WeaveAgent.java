@@ -31,15 +31,17 @@ public final class WeaveAgent {
         }
         Weaver weaver = builder.build();
         if (!weaver.targets().isEmpty()) {
-            instrumentation.addTransformer(new Transformer(weaver, strict));
+            instrumentation.addTransformer(new Transformer(weaver, new ClassDefiner(instrumentation), strict));
         }
     }
 
     private static final class Transformer implements ClassFileTransformer {
         private final Weaver weaver;
+        private final ClassDefiner definer;
         private final boolean strict;
 
-        Transformer(Weaver weaver, boolean strict) {
+        Transformer(Weaver weaver, ClassDefiner definer, boolean strict) {
+            this.definer = definer;
             this.weaver = weaver;
             this.strict = strict;
         }
@@ -55,7 +57,9 @@ public final class WeaveAgent {
                 return null;
             }
             try {
-                return weaver.transform(name, bytes, ClassSource.of(loader));
+                byte[] result = weaver.transform(name, bytes, ClassSource.of(loader));
+                definer.define(loader, weaver.generatedClasses(name));
+                return result;
             } catch (Throwable failure) {
                 System.err.println("[weave] " + failure.getMessage());
                 failure.printStackTrace();
