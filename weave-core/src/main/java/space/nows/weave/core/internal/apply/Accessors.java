@@ -67,6 +67,7 @@ final class Accessors {
             name = derive(where, method, "get", "set", "is");
         }
         Type type = setter ? parameters[0] : result;
+        name = target.selectors.memberName(name, type.getSignature());
         Field field = null;
         for (Field candidate : target.clazz.getFields()) {
             if (candidate.getName().equals(name) && candidate.getSignature().equals(type.getSignature())) {
@@ -103,6 +104,7 @@ final class Accessors {
         if (name.isEmpty()) {
             name = derive(where, method.getName(), "call", "invoke");
         }
+        name = target.selectors.memberName(name, method.getSignature());
         Method found = null;
         for (Method candidate : target.clazz.getMethods()) {
             if (candidate.getName().equals(name) && candidate.getSignature().equals(method.getSignature())) {

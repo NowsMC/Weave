@@ -29,7 +29,7 @@ final class ModifyApplier {
         if (!at.enumName("value", "").equals("INVOKE")) {
             throw handler.error("@ModifyArg needs @At INVOKE");
         }
-        List<InstructionHandle> points = Points.find(code, at, target.pool);
+        List<InstructionHandle> points = Points.find(target, code, at);
         handler.checkRequired(points.size(), Points.describe(code, at, target.pool));
         for (InstructionHandle point : points) {
             InvokeInstruction invoke = (InvokeInstruction) point.getInstruction();

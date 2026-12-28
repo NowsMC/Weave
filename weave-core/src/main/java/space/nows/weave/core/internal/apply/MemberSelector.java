@@ -1,11 +1,11 @@
 package space.nows.weave.core.internal.apply;
 
 final class MemberSelector {
-    private final String owner;
-    private final String name;
-    private final String descriptor;
+    final String owner;
+    final String name;
+    final String descriptor;
 
-    private MemberSelector(String owner, String name, String descriptor) {
+    MemberSelector(String owner, String name, String descriptor) {
         this.owner = owner;
         this.name = name;
         this.descriptor = descriptor;

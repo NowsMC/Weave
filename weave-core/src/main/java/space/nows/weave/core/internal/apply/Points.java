@@ -21,7 +21,8 @@ final class Points {
     private Points() {
     }
 
-    static List<InstructionHandle> find(Code code, Annotations at, ConstantPoolGen pool) {
+    static List<InstructionHandle> find(TargetContext target, Code code, Annotations at) {
+        ConstantPoolGen pool = target.pool;
         String kind = at.enumName("value", "");
         List<InstructionHandle> found = new ArrayList<>();
         switch (kind) {
@@ -39,9 +40,10 @@ final class Points {
                 }
                 break;
             default:
-                MemberSelector selector = MemberSelector.parse(at.string("target", ""));
+                List<MemberSelector> selectors = target.selectors.parse(at.string("target", ""));
                 for (InstructionHandle handle : code.original) {
-                    if (matches(handle.getInstruction(), kind, selector, pool)) {
+                    if (selectors.stream()
+                            .anyMatch(selector -> matches(handle.getInstruction(), kind, selector, pool))) {
                         found.add(handle);
                     }
                 }

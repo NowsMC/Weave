@@ -6,7 +6,7 @@ public final class WeaveClass {
     private final int priority;
     private final byte[] bytes;
 
-    WeaveClass(String name, String target, int priority, byte[] bytes) {
+    public WeaveClass(String name, String target, int priority, byte[] bytes) {
         this.name = name;
         this.target = target;
         this.priority = priority;

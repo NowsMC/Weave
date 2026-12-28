@@ -26,6 +26,7 @@ import org.apache.bcel.generic.MethodGen;
 import org.apache.bcel.generic.ObjectType;
 import org.apache.bcel.generic.Type;
 import space.nows.weave.core.ClassSource;
+import space.nows.weave.core.Mappings;
 import space.nows.weave.core.WeaveException;
 import space.nows.weave.core.internal.frame.FrameComputer;
 import space.nows.weave.core.internal.frame.TypeResolver;
@@ -43,19 +44,21 @@ public final class ClassWeaver {
 
     private final Map<String, byte[]> generated = new LinkedHashMap<>();
     private final ClassSource lookup;
+    private final Mappings mappings;
 
     private final Set<String> dirty = new HashSet<>();
     private final Set<String> overwritten = new HashSet<>();
     private int counter;
 
-    private ClassWeaver(TargetContext target, ClassSource lookup) {
+    private ClassWeaver(TargetContext target, ClassSource lookup, Mappings mappings) {
+        this.mappings = mappings;
         this.lookup = lookup;
         this.target = target;
         this.bootstraps = new BootstrapMethodTable(target.clazz);
     }
 
     public static WovenClass weave(String className, byte[] classBytes, List<WeaveClass> weaves,
-                               ClassSource hierarchy) throws IOException {
+                               ClassSource hierarchy, Mappings mappings) throws IOException {
         JavaClass original = WeaveReader.parse(className, classBytes);
         if (original.isInterface()) {
             throw new WeaveException(className + ": weaving into an interface is not supported");
@@ -63,7 +66,7 @@ public final class ClassWeaver {
         Map<String, byte[]> generated = new LinkedHashMap<>();
         ClassSource lookup = name -> generated.containsKey(name) ? generated.get(name) : hierarchy.find(name);
         ClassWeaver weaver = new ClassWeaver(new TargetContext(className, new ClassGen(original),
-                new TypeResolver(lookup, className, original.getSuperclassName())), hierarchy);
+                new TypeResolver(lookup, className, original.getSuperclassName())), hierarchy, mappings);
         for (WeaveClass weave : weaves) {
             weaver.merge(weave);
         }
@@ -75,8 +78,13 @@ public final class ClassWeaver {
     }
 
     private void merge(WeaveClass weave) throws IOException {
-        JavaClass source = WeaveReader.parse(weave.name(), weave.bytes());
+        Remapper remapper = mappings == null ? null
+                : new Remapper(mappings, lookup, weave.name(), target.name);
+        ClassSource family = remapper == null ? lookup : remapper.family();
+        byte[] bytes = remapper == null ? weave.bytes() : family.find(weave.name());
+        JavaClass source = WeaveReader.parse(weave.name(), bytes);
         ClassGen clazz = target.clazz;
+        target.selectors = new Selectors(remapper);
         if (source.isInterface()) {
             Accessors.apply(target, weave, source, dirty);
             return;
@@ -150,7 +158,7 @@ public final class ClassWeaver {
                 String merged = uniqueName(name);
                 renames.put(key, merged);
                 methods.put(method, merged);
-                handlers.add(new Handler(kind, weave, method, merged, injector));
+                handlers.add(new Handler(kind, weave, method, merged, injector, target.selectors));
             } else if (method.isAbstract() || method.isNative()) {
                 throw new WeaveException(weave.name() + ": " + key + " has no body; mark it @Shadow");
             } else {
@@ -170,7 +178,7 @@ public final class ClassWeaver {
         }
 
         BootstrapMethod[] sourceBootstraps = BootstrapMethodTable.of(source.getAttributes());
-        NestedClasses nested = NestedClasses.find(source, lookup);
+        NestedClasses nested = NestedClasses.find(source, family);
         ClassNames names = new ClassNames();
         names.add(weave.name().replace('.', '/'), target.name.replace('.', '/'));
         nested.declareNames(names, target.name.replace('.', '/'));
@@ -285,6 +293,7 @@ public final class ClassWeaver {
                 if (handler.kind != kind) {
                     continue;
                 }
+                target.selectors = handler.selectors;
                 Code code = edit(handler, edited, originals);
                 switch (kind) {
                     case INJECT:
@@ -329,7 +338,7 @@ public final class ClassWeaver {
         if (!kind.equals("INVOKE") && !kind.equals("FIELD")) {
             throw handler.error("@Wrap needs @At INVOKE or FIELD");
         }
-        List<InstructionHandle> points = Points.find(code, at, target.pool);
+        List<InstructionHandle> points = Points.find(target, code, at);
         handler.checkRequired(points.size(), Points.describe(code, at, target.pool));
         for (InstructionHandle point : points) {
             if (redirected.contains(point)) {
@@ -344,10 +353,11 @@ public final class ClassWeaver {
         String selector = handler.annotation.string("method", "");
         int paren = selector.indexOf('(');
         String name = paren < 0 ? selector : selector.substring(0, paren);
+        List<MemberSelector> wanted = target.selectors.parse(selector);
         Method found = null;
         for (Method method : target.clazz.getMethods()) {
-            boolean matches = method.getName().equals(name)
-                    && (paren < 0 || method.getSignature().equals(selector.substring(paren)))
+            boolean matches = wanted.stream()
+                    .anyMatch(member -> member.matches(target.name, method.getName(), method.getSignature()))
                     && (method.getAccessFlags() & Const.ACC_BRIDGE) == 0;
             if (matches) {
                 if (found != null) {

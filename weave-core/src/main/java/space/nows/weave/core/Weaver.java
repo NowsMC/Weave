@@ -30,10 +30,12 @@ public final class Weaver {
     private final Map<String, List<WeaveClass>> byTarget;
     private final ClassSource source;
     private final Path export;
+    private final Mappings mappings;
     private final Map<String, Map<String, byte[]>> generated = new ConcurrentHashMap<>();
     private final Map<String, byte[]> generatedByName = new ConcurrentHashMap<>();
 
-    private Weaver(Map<String, List<WeaveClass>> byTarget, ClassSource source, Path export) {
+    private Weaver(Map<String, List<WeaveClass>> byTarget, ClassSource source, Path export, Mappings mappings) {
+        this.mappings = mappings;
         this.byTarget = byTarget;
         this.source = source;
         this.export = export;
@@ -66,7 +68,7 @@ public final class Weaver {
             return classBytes;
         }
         try {
-            WovenClass woven = ClassWeaver.weave(className, classBytes, weaves, hierarchy);
+            WovenClass woven = ClassWeaver.weave(className, classBytes, weaves, hierarchy, mappings);
             byte[] result = woven.bytes();
             generated.put(className, woven.generated());
             generatedByName.putAll(woven.generated());
@@ -95,6 +97,7 @@ public final class Weaver {
         private ClassSource source = ClassSource.of(Thread.currentThread().getContextClassLoader());
 
         private Path export;
+        private Mappings mappings;
 
         private Builder() {
         }
@@ -106,6 +109,11 @@ public final class Weaver {
 
         public Builder exportTo(Path directory) {
             export = Objects.requireNonNull(directory, "directory");
+            return this;
+        }
+
+        public Builder mappings(Mappings names) {
+            mappings = Objects.requireNonNull(names, "names");
             return this;
         }
 
@@ -143,6 +151,10 @@ public final class Weaver {
                         throw new WeaveException("Weave class not found: " + name);
                     }
                     WeaveClass weave = WeaveReader.read(name, bytes);
+                    if (mappings != null) {
+                        weave = new WeaveClass(name, mappings.runtimeClass(weave.target().replace('.', '/'))
+                                .replace('/', '.'), weave.priority(), bytes);
+                    }
                     byTarget.computeIfAbsent(weave.target(), key -> new ArrayList<>()).add(weave);
                 } catch (IOException e) {
                     throw new WeaveException("Cannot read weave class " + name, e);
@@ -151,7 +163,7 @@ public final class Weaver {
             for (List<WeaveClass> weaves : byTarget.values()) {
                 weaves.sort(Comparator.comparingInt(WeaveClass::priority).thenComparing(WeaveClass::name));
             }
-            return new Weaver(byTarget, source, export);
+            return new Weaver(byTarget, source, export, mappings);
         }
     }
 }

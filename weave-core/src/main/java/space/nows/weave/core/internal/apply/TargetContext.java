@@ -16,6 +16,7 @@ final class TargetContext {
     final InstructionFactory factory;
 
     final TypeResolver types;
+    Selectors selectors = new Selectors(null);
 
     TargetContext(String name, ClassGen clazz, TypeResolver types) {
         this.types = types;

@@ -22,12 +22,14 @@ final class Handler {
     }
 
     final Kind kind;
+    final Selectors selectors;
     final WeaveClass weave;
     final Method method;
     final String mergedName;
     final Annotations annotation;
 
-    Handler(Kind kind, WeaveClass weave, Method method, String mergedName, Annotations annotation) {
+    Handler(Kind kind, WeaveClass weave, Method method, String mergedName, Annotations annotation, Selectors selectors) {
+        this.selectors = selectors;
         this.kind = kind;
         this.weave = weave;
         this.method = method;

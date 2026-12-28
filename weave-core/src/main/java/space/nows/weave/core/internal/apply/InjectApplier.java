@@ -32,7 +32,7 @@ final class InjectApplier {
         List<LocalCapture> captures = LocalCapture.of(handler.method);
         boolean passArguments = checkSignature(handler, code, new ObjectType(callbackClass), captures.size());
 
-        List<InstructionHandle> points = Points.find(code, at, target.pool);
+        List<InstructionHandle> points = Points.find(target, code, at);
         handler.checkRequired(points.size(), Points.describe(code, at, target.pool));
 
         String kind = at.enumName("value", "");
