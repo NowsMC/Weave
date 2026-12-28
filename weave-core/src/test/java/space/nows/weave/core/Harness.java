@@ -20,7 +20,8 @@ final class Harness {
         ClassLoader loader = new ClassLoader(Harness.class.getClassLoader()) {
             @Override
             protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-                if (!name.equals(woven)) {
+                byte[] generated = weaver.generatedClass(name);
+                if (!name.equals(woven) && generated == null) {
                     return super.loadClass(name, resolve);
                 }
                 Class<?> loaded = findLoadedClass(name);
@@ -28,7 +29,7 @@ final class Harness {
                     return loaded;
                 }
                 try {
-                    byte[] bytes = weaver.transform(name, source.find(name));
+                    byte[] bytes = generated != null ? generated : weaver.transform(name, source.find(name));
                     return defineClass(name, bytes, 0, bytes.length);
                 } catch (IOException e) {
                     throw new ClassNotFoundException(name, e);
