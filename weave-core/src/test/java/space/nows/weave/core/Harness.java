@@ -2,6 +2,7 @@ package space.nows.weave.core;
 
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
+import java.util.Arrays;
 
 final class Harness {
     static final String FIXTURES = "space.nows.weave.core.fixture.";
@@ -18,12 +19,13 @@ final class Harness {
         return load(builder.build(), source, FIXTURES + target);
     }
 
-    static Class<?> load(Weaver weaver, ClassSource source, String woven) throws ClassNotFoundException {
+    static Class<?> load(Weaver weaver, ClassSource source, String woven, String... alongside)
+            throws ClassNotFoundException {
         ClassLoader loader = new ClassLoader(Harness.class.getClassLoader()) {
             @Override
             protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
                 byte[] generated = weaver.generatedClass(name);
-                if (!name.equals(woven) && generated == null) {
+                if (!name.equals(woven) && generated == null && !Arrays.asList(alongside).contains(name)) {
                     return super.loadClass(name, resolve);
                 }
                 Class<?> loaded = findLoadedClass(name);
