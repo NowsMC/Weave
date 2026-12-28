@@ -1,8 +1,8 @@
 package space.nows.weave.core;
 
 import space.nows.weave.core.internal.model.WeaveIndex;
-import space.nows.weave.core.internal.apply.ClassWeaver;
-import space.nows.weave.core.internal.apply.WovenClass;
+import space.nows.weave.core.internal.transform.ClassWeaver;
+import space.nows.weave.core.internal.transform.WovenClass;
 import space.nows.weave.core.internal.model.WeaveClass;
 import space.nows.weave.core.internal.model.WeaveReader;
 
