@@ -55,13 +55,14 @@ public final class ClassWeaver {
         if (original.isInterface()) {
             throw new WeaveException(className + ": weaving into an interface is not supported");
         }
-        ClassWeaver weaver = new ClassWeaver(new TargetContext(className, new ClassGen(original)));
+        ClassWeaver weaver = new ClassWeaver(new TargetContext(className, new ClassGen(original),
+                new TypeResolver(hierarchy, className, original.getSuperclassName())));
         for (WeaveClass weave : weaves) {
             weaver.merge(weave);
         }
         weaver.applyHandlers();
         Initializers.apply(weaver.target, weaver.instanceBlocks, weaver.staticBlocks, weaver.dirty);
-        return weaver.finish(hierarchy);
+        return weaver.finish();
     }
 
     private void merge(WeaveClass weave) throws IOException {
@@ -340,15 +341,14 @@ public final class ClassWeaver {
         }
     }
 
-    private byte[] finish(ClassSource hierarchy) throws IOException {
+    private byte[] finish() throws IOException {
         bootstraps.writeTo(target.clazz);
-        TypeResolver types = new TypeResolver(hierarchy, target.name, target.clazz.getSuperclassName());
         for (Method method : target.clazz.getMethods()) {
             if (dirty.contains(method.getName() + method.getSignature()) && method.getCode() != null) {
                 MethodGen generated = new MethodGen(method, target.name, target.pool);
                 removeDebugTables(generated);
                 if (target.clazz.getMajor() >= Const.MAJOR_1_6) {
-                    target.clazz.replaceMethod(method, FrameComputer.compute(generated, target.clazz, types));
+                    target.clazz.replaceMethod(method, FrameComputer.compute(generated, target.clazz, target.types));
                 } else {
                     generated.setMaxStack();
                     target.clazz.replaceMethod(method, generated.getMethod());

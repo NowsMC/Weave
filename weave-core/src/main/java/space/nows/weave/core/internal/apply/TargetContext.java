@@ -7,6 +7,7 @@ import org.apache.bcel.generic.ConstantPoolGen;
 import org.apache.bcel.generic.InstructionFactory;
 import org.apache.bcel.generic.InstructionList;
 import org.apache.bcel.generic.Type;
+import space.nows.weave.core.internal.frame.TypeResolver;
 
 final class TargetContext {
     final String name;
@@ -14,7 +15,10 @@ final class TargetContext {
     final ConstantPoolGen pool;
     final InstructionFactory factory;
 
-    TargetContext(String name, ClassGen clazz) {
+    final TypeResolver types;
+
+    TargetContext(String name, ClassGen clazz, TypeResolver types) {
+        this.types = types;
         this.name = name;
         this.clazz = clazz;
         this.pool = clazz.getConstantPool();
