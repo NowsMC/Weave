@@ -1,5 +1,10 @@
 package space.nows.weave.core.internal.apply;
 
+import java.io.IOException;
+import java.util.Map;
+import org.apache.bcel.classfile.Field;
+import space.nows.weave.core.WeaveException;
+import space.nows.weave.core.internal.model.WeaveReader;
 import org.apache.bcel.Const;
 import org.apache.bcel.classfile.Constant;
 import org.apache.bcel.classfile.ConstantClass;
@@ -26,7 +31,33 @@ final class InterfaceTargets {
     private InterfaceTargets() {
     }
 
-    static Set<String> privateMethods(ClassGen clazz) {
+    static void apply(TargetContext target, Map<String, byte[]> generated, Set<String> dirty) {
+        ClassGen clazz = target.clazz;
+        for (Field field : clazz.getFields()) {
+            if (!field.isPublic()) {
+                field.setAccessFlags(field.getAccessFlags() & ~(Const.ACC_PRIVATE | Const.ACC_PROTECTED)
+                        | Const.ACC_PUBLIC);
+            }
+        }
+        for (Method method : clazz.getMethods()) {
+            if (!method.isPrivate() && !method.getName().startsWith("<")) {
+                method.setAccessFlags(method.getAccessFlags() & ~Const.ACC_PROTECTED | Const.ACC_PUBLIC);
+            }
+        }
+        Set<String> privates = privateMethods(clazz);
+        dirty.addAll(adapt(clazz, target.name, privates));
+        for (Map.Entry<String, byte[]> entry : generated.entrySet()) {
+            try {
+                ClassGen nested = new ClassGen(WeaveReader.parse(entry.getKey(), entry.getValue()));
+                adapt(nested, target.name, privates);
+                entry.setValue(nested.getJavaClass().getBytes());
+            } catch (IOException e) {
+                throw new WeaveException("Cannot adapt " + entry.getKey(), e);
+            }
+        }
+    }
+
+    private static Set<String> privateMethods(ClassGen clazz) {
         Set<String> result = new HashSet<>();
         for (Method method : clazz.getMethods()) {
             if (method.isPrivate()) {
@@ -36,7 +67,7 @@ final class InterfaceTargets {
         return result;
     }
 
-    static Set<String> adapt(ClassGen clazz, String target, Set<String> privateMethods) {
+    private static Set<String> adapt(ClassGen clazz, String target, Set<String> privateMethods) {
         ConstantPoolGen pool = clazz.getConstantPool();
         String internal = target.replace('.', '/');
         for (int i = 1; i < pool.getSize(); i++) {

@@ -78,7 +78,7 @@ public final class ClassWeaver {
         }
         Initializers.apply(weaver.target, weaver.instanceBlocks, weaver.staticBlocks, weaver.dirty);
         if (weaver.target.clazz.isInterface()) {
-            weaver.adaptToInterface();
+            InterfaceTargets.apply(weaver.target, weaver.generated, weaver.dirty);
         }
         if (loaded) {
             Set<String> names = new HashSet<>();
@@ -92,32 +92,6 @@ public final class ClassWeaver {
             Schema.requireSame(original, WeaveReader.parse(className, result));
         }
         return new WovenClass(result, weaver.generated);
-    }
-
-    private void adaptToInterface() {
-        ClassGen clazz = target.clazz;
-        for (Field field : clazz.getFields()) {
-            if (!field.isPublic()) {
-                field.setAccessFlags(field.getAccessFlags() & ~(Const.ACC_PRIVATE | Const.ACC_PROTECTED)
-                        | Const.ACC_PUBLIC);
-            }
-        }
-        for (Method method : clazz.getMethods()) {
-            if (!method.isPrivate() && !method.getName().startsWith("<")) {
-                method.setAccessFlags(method.getAccessFlags() & ~Const.ACC_PROTECTED | Const.ACC_PUBLIC);
-            }
-        }
-        Set<String> privates = InterfaceTargets.privateMethods(clazz);
-        dirty.addAll(InterfaceTargets.adapt(clazz, target.name, privates));
-        for (Map.Entry<String, byte[]> entry : generated.entrySet()) {
-            try {
-                ClassGen nested = new ClassGen(WeaveReader.parse(entry.getKey(), entry.getValue()));
-                InterfaceTargets.adapt(nested, target.name, privates);
-                entry.setValue(nested.getJavaClass().getBytes());
-            } catch (IOException e) {
-                throw new WeaveException("Cannot adapt " + entry.getKey(), e);
-            }
-        }
     }
 
     private void merge(WeaveClass weave) throws IOException {
