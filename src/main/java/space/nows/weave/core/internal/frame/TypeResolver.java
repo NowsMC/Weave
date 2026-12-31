@@ -81,7 +81,9 @@ public final class TypeResolver {
         try {
             byte[] bytes = source.find(className);
             if (bytes == null) {
-                throw new WeaveException("Cannot find class " + className + " while computing stack frames");
+                System.err.println("[weave] " + className + " not found while computing stack frames; "
+                        + "treating it as a direct subclass of java.lang.Object");
+                return OBJECT;
             }
             JavaClass parsed = new ClassParser(new ByteArrayInputStream(bytes), className).parse();
             return parsed.isInterface() ? OBJECT : parsed.getSuperclassName().replace('.', '/');
