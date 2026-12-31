@@ -27,7 +27,7 @@ public final class ConstantModifier {
         Modifiers.checkUnary(handler, code, type);
         List<InstructionHandle> points = new ArrayList<>();
         for (InstructionHandle handle : code.original) {
-            if (wanted.contains(value(handle.getInstruction(), target.pool))) {
+            if (wanted.contains(value(code.instruction(handle), target.pool))) {
                 points.add(handle);
             }
         }

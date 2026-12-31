@@ -32,7 +32,7 @@ public final class Points {
             case "RETURN":
             case "TAIL":
                 for (InstructionHandle handle : code.original) {
-                    if (handle.getInstruction() instanceof ReturnInstruction) {
+                    if (code.instruction(handle) instanceof ReturnInstruction) {
                         found.add(handle);
                     }
                 }
@@ -47,7 +47,7 @@ public final class Points {
                 List<MemberSelector> selectors = target.selectors.parse(at.string("target", ""));
                 for (InstructionHandle handle : code.original) {
                     if (selectors.stream()
-                            .anyMatch(selector -> matches(handle.getInstruction(), kind, selector, pool))) {
+                            .anyMatch(selector -> matches(code.instruction(handle), kind, selector, pool))) {
                         found.add(handle);
                     }
                 }
@@ -65,7 +65,7 @@ public final class Points {
         String descriptor = paren < 0 ? null : target.selectors.descriptor(text.substring(paren));
         List<InstructionHandle> found = new ArrayList<>();
         for (InstructionHandle handle : code.original) {
-            Instruction instruction = handle.getInstruction();
+            Instruction instruction = code.instruction(handle);
             if (!(instruction instanceof NEW)
                     || !((NEW) instruction).getLoadClassType(target.pool).getClassName().equals(type)) {
                 continue;
@@ -86,7 +86,7 @@ public final class Points {
         String kind = at.enumName("value", "");
         Set<String> found = new LinkedHashSet<>();
         for (InstructionHandle handle : code.original) {
-            Instruction instruction = handle.getInstruction();
+            Instruction instruction = code.instruction(handle);
             if (kind.equals("NEW") && instruction instanceof NEW) {
                 found.add(((NEW) instruction).getLoadClassType(pool).getClassName());
             } else if (kind.equals("INVOKE") && instruction instanceof InvokeInstruction

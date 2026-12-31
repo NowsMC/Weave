@@ -22,7 +22,7 @@ public final class ReturnValueModifier {
         Modifiers.checkUnary(handler, code, type);
         List<InstructionHandle> points = new ArrayList<>();
         for (InstructionHandle handle : code.original) {
-            if (handle.getInstruction() instanceof ReturnInstruction) {
+            if (code.instruction(handle) instanceof ReturnInstruction) {
                 points.add(handle);
             }
         }

@@ -42,7 +42,7 @@ public final class VariableModifier {
         if (access) {
             WeaveException rejected = null;
             for (int i = 0; i < code.original.length; i++) {
-                Instruction instruction = code.original[i].getInstruction();
+                Instruction instruction = code.instruction(code.original[i]);
                 boolean matches = store ? instruction instanceof StoreInstruction || instruction instanceof IINC
                         : instruction instanceof LoadInstruction;
                 if (!matches) {

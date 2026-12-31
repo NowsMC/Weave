@@ -5,6 +5,7 @@ import java.util.Map;
 import org.apache.bcel.classfile.Attribute;
 import org.apache.bcel.generic.BranchInstruction;
 import org.apache.bcel.generic.CodeExceptionGen;
+import org.apache.bcel.generic.Instruction;
 import org.apache.bcel.generic.InstructionHandle;
 import org.apache.bcel.generic.InstructionList;
 import org.apache.bcel.generic.InstructionTargeter;
@@ -19,6 +20,7 @@ public final class Code {
     public final InstructionHandle[] original;
     private final Map<InstructionHandle, InstructionHandle> tails = new HashMap<>();
     private final Map<InstructionHandle, Integer> offsets = new HashMap<>();
+    private final Map<InstructionHandle, Instruction> before = new HashMap<>();
     private int nextLocal;
 
     public Code(MethodGen method) {
@@ -29,7 +31,12 @@ public final class Code {
         instructions.setPositions();
         for (InstructionHandle handle : original) {
             offsets.put(handle, handle.getPosition());
+            before.put(handle, handle.getInstruction());
         }
+    }
+
+    public Instruction instruction(InstructionHandle handle) {
+        return before.get(handle);
     }
 
     public int offsetOf(InstructionHandle handle) {
