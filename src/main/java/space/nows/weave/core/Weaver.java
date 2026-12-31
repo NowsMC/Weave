@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiPredicate;
 
 public final class Weaver {
     public static final String INDEX_RESOURCE = "META-INF/weaves";
@@ -106,6 +107,7 @@ public final class Weaver {
 
         private Path export;
         private Mappings mappings;
+        private BiPredicate<String, String> filter = (target, weave) -> true;
 
         private Builder() {
         }
@@ -122,6 +124,11 @@ public final class Weaver {
 
         public Builder mappings(Mappings names) {
             mappings = Objects.requireNonNull(names, "names");
+            return this;
+        }
+
+        public Builder filter(BiPredicate<String, String> applies) {
+            filter = Objects.requireNonNull(applies, "applies");
             return this;
         }
 
@@ -148,7 +155,9 @@ public final class Weaver {
                             weave = new WeaveClass(name, mappings.runtimeClass(weave.target().replace('.', '/'))
                                     .replace('/', '.'), weave.priority(), bytes);
                         }
-                        byTarget.computeIfAbsent(weave.target(), key -> new ArrayList<>()).add(weave);
+                        if (filter.test(weave.target(), name)) {
+                            byTarget.computeIfAbsent(weave.target(), key -> new ArrayList<>()).add(weave);
+                        }
                     }
                 } catch (IOException e) {
                     throw new WeaveException("Cannot read weave class " + name, e);
