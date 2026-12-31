@@ -10,7 +10,7 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.CLASS)
 @Target(ElementType.METHOD)
 public @interface ModifyReturnValue {
-    String method();
+    String[] method();
 
     int ordinal() default -1;
 

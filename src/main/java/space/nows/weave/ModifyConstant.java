@@ -10,7 +10,7 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.CLASS)
 @Target(ElementType.METHOD)
 public @interface ModifyConstant {
-    String method();
+    String[] method();
 
     int[] intValue() default {};
 

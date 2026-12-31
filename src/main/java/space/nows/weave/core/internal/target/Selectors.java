@@ -21,6 +21,13 @@ public final class Selectors {
         if (remapper == null) {
             return Collections.singletonList(selector);
         }
+        if (selector.isWildcard()) {
+            if (!selector.name.equals("*") || selector.owner != null) {
+                throw new WeaveException("Only a bare '*' wildcard works with mappings: " + text);
+            }
+            return Collections.singletonList(new MemberSelector(null, "*", selector.descriptor == null ? null
+                    : remapper.mappings().runtimeDescriptor(selector.descriptor)));
+        }
         try {
             return remap(selector);
         } catch (IOException e) {

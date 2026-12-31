@@ -13,6 +13,10 @@ public final class MemberSelector {
         this.descriptor = descriptor;
     }
 
+    public boolean isWildcard() {
+        return name.endsWith("*");
+    }
+
     static MemberSelector parse(String text) {
         int paren = text.indexOf('(');
         int colon = text.indexOf(':');
@@ -26,7 +30,7 @@ public final class MemberSelector {
 
     public boolean matches(String actualOwner, String actualName, String actualDescriptor) {
         return (owner == null || owner.equals(actualOwner.replace('/', '.')))
-                && name.equals(actualName)
+                && (isWildcard() ? actualName.startsWith(name.substring(0, name.length() - 1)) : name.equals(actualName))
                 && (descriptor == null || descriptor.equals(actualDescriptor)
 
                 || descriptor.endsWith(")") && actualDescriptor.startsWith(descriptor));

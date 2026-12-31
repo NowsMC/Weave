@@ -43,12 +43,16 @@ public final class ClassWeaver {
                 new TypeResolver(lookup, className, original.getSuperclassName()));
         BootstrapMethodTable bootstraps = new BootstrapMethodTable(target.clazz);
         Set<String> dirty = new HashSet<>();
+        Set<String> declared = new HashSet<>();
+        for (Method method : original.getMethods()) {
+            declared.add(method.getName() + method.getSignature());
+        }
 
         WeaveMerger merger = new WeaveMerger(target, hierarchy, mappings, bootstraps, dirty);
         for (WeaveClass weave : weaves) {
             merger.merge(weave);
         }
-        new HandlerApplier(target, bootstraps, dirty).apply(merger.handlers);
+        new HandlerApplier(target, bootstraps, dirty, declared).apply(merger.handlers);
         generated.putAll(merger.generated);
         if (target.clazz.isInterface() && !merger.instanceBlocks.isEmpty()) {
             throw new WeaveException(className + ": instance initializers cannot be merged into an interface");

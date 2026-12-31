@@ -3,6 +3,7 @@ package space.nows.weave.core.internal.inject;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,11 +29,14 @@ public final class HandlerApplier {
     private final TargetContext target;
     private final BootstrapMethodTable bootstraps;
     private final Set<String> dirty;
+    private final Set<String> declared;
 
-    public HandlerApplier(TargetContext target, BootstrapMethodTable bootstraps, Set<String> dirty) {
+    public HandlerApplier(TargetContext target, BootstrapMethodTable bootstraps, Set<String> dirty,
+                          Set<String> declared) {
         this.target = target;
         this.bootstraps = bootstraps;
         this.dirty = dirty;
+        this.declared = declared;
     }
 
     public void apply(List<Handler> handlers) {
@@ -47,33 +51,44 @@ public final class HandlerApplier {
                     continue;
                 }
                 target.selectors = handler.selectors;
-                Code code = edit(handler, edited, originals);
-                Method original = originals.get(code.method.getName() + code.method.getSignature());
-                int matches;
-                switch (kind) {
-                    case INJECT:
-                        matches = InjectApplier.apply(target, handler, code, original);
-                        break;
-                    case MODIFY_ARG:
-                        matches = ArgumentModifier.apply(target, handler, code);
-                        break;
-                    case MODIFY_CONSTANT:
-                        matches = ConstantModifier.apply(target, handler, code);
-                        break;
-                    case MODIFY_RETURN:
-                        matches = ReturnValueModifier.apply(target, handler, code);
-                        break;
-                    case MODIFY_VARIABLE:
-                        matches = VariableModifier.apply(target, handler, code, original);
-                        break;
-                    case REDIRECT:
-                        matches = RedirectApplier.apply(target, handler, code, redirected);
-                        break;
-                    default:
-                        matches = collectWrap(handler, code, redirected, wraps, wrapped);
+                int matches = 0;
+                StringBuilder hint = new StringBuilder();
+                for (Method method : methods(handler)) {
+                    String key = method.getName() + method.getSignature();
+                    Code code = edited.get(key);
+                    if (code == null) {
+                        code = new Code(new MethodGen(method, target.name, target.pool));
+                        edited.put(key, code);
+                        originals.put(key, method);
+                    }
+                    Method original = originals.get(key);
+                    switch (kind) {
+                        case INJECT:
+                            matches += InjectApplier.apply(target, handler, code, original);
+                            break;
+                        case MODIFY_ARG:
+                            matches += ArgumentModifier.apply(target, handler, code);
+                            break;
+                        case MODIFY_CONSTANT:
+                            matches += ConstantModifier.apply(target, handler, code);
+                            break;
+                        case MODIFY_RETURN:
+                            matches += ReturnValueModifier.apply(target, handler, code);
+                            break;
+                        case MODIFY_VARIABLE:
+                            matches += VariableModifier.apply(target, handler, code, original);
+                            break;
+                        case REDIRECT:
+                            matches += RedirectApplier.apply(target, handler, code, redirected);
+                            break;
+                        default:
+                            matches += collectWrap(handler, code, redirected, wraps, wrapped);
+                    }
+                    if (handler.at() != null) {
+                        hint.append(Points.describe(target, code, handler.at()));
+                    }
                 }
-                String hint = handler.at() == null ? "" : Points.describe(target, code, handler.at());
-                handler.checkRequired(matches, hint);
+                handler.checkRequired(matches, hint.toString());
             }
         }
         WrapApplier wrapper = new WrapApplier(target, bootstraps, dirty, target::nextId);
@@ -108,34 +123,40 @@ public final class HandlerApplier {
         return points.size();
     }
 
-    private Code edit(Handler handler, Map<String, Code> edited, Map<String, Method> originals) {
-        String selector = handler.annotation.string("method", "");
-        int paren = selector.indexOf('(');
-        String name = paren < 0 ? selector : selector.substring(0, paren);
-        List<MemberSelector> wanted = target.selectors.parse(selector);
-        Method found = null;
-        for (Method method : target.clazz.getMethods()) {
-            boolean matches = wanted.stream()
-                    .anyMatch(member -> member.matches(target.name, method.getName(), method.getSignature()))
-                    && (method.getAccessFlags() & Const.ACC_BRIDGE) == 0;
-            if (matches) {
-                if (found != null) {
-                    throw handler.error("'" + selector + "' is ambiguous; add the descriptor");
+    private List<Method> methods(Handler handler) {
+        Set<Method> result = new LinkedHashSet<>();
+        List<String> selectors = handler.annotation.strings("method");
+        for (String selector : selectors) {
+            List<MemberSelector> wanted = target.selectors.parse(selector);
+            boolean wildcard = wanted.stream().anyMatch(MemberSelector::isWildcard);
+            List<Method> found = new ArrayList<>();
+            for (Method method : target.clazz.getMethods()) {
+                if ((method.getAccessFlags() & Const.ACC_BRIDGE) != 0 || wildcard && !eligible(method)) {
+                    continue;
                 }
-                found = method;
+                if (wanted.stream()
+                        .anyMatch(member -> member.matches(target.name, method.getName(), method.getSignature()))) {
+                    found.add(method);
+                }
             }
+            if (!wildcard && found.size() > 1) {
+                throw handler.error("'" + selector + "' is ambiguous; add the descriptor");
+            }
+            found.removeIf(method -> method.getCode() == null);
+            result.addAll(found);
         }
-        if (found == null || found.getCode() == null) {
-            throw handler.error("no method with a body matches '" + selector + "'; candidates: " + candidates(name));
+        if (result.isEmpty() && handler.annotation.integer("require", 1) > 0) {
+            String first = selectors.isEmpty() ? "" : selectors.get(0);
+            int paren = first.indexOf('(');
+            throw handler.error("no method with a body matches '" + String.join("', '", selectors)
+                    + "'; candidates: " + candidates(paren < 0 ? first : first.substring(0, paren)));
         }
-        String key = found.getName() + found.getSignature();
-        Code code = edited.get(key);
-        if (code == null) {
-            code = new Code(new MethodGen(found, target.name, target.pool));
-            edited.put(key, code);
-            originals.put(key, found);
-        }
-        return code;
+        return new ArrayList<>(result);
+    }
+
+    private boolean eligible(Method method) {
+        return !method.getName().startsWith("<") && !method.isSynthetic() && method.getCode() != null
+                && declared.contains(method.getName() + method.getSignature());
     }
 
     private String candidates(String name) {
@@ -143,6 +164,9 @@ public final class HandlerApplier {
         List<String> all = new ArrayList<>();
         for (Method method : target.clazz.getMethods()) {
             String signature = method.getName() + method.getSignature();
+            if (!declared.contains(signature)) {
+                continue;
+            }
             all.add(signature);
             if (method.getName().equalsIgnoreCase(name)) {
                 same.add(signature);
