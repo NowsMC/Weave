@@ -82,8 +82,16 @@ public final class WeaveMerger {
         for (Field field : source.getFields()) {
             String key = field.getName() + field.getSignature();
             if (Annotations.find(field.getAnnotationEntries(), "Shadow") != null) {
-                checkShadow(weave, find(clazz.getFields(), field), field);
+                Field actual = find(clazz.getFields(), field);
+                checkShadow(weave, actual, field);
+                if (Annotations.find(field.getAnnotationEntries(), "Mutable") != null) {
+                    removeFinal(actual);
+                }
                 continue;
+            }
+            if (Annotations.find(field.getAnnotationEntries(), "Mutable") != null) {
+                throw new WeaveException(weave.name() + ": @Mutable field '" + field.getName()
+                        + "' must also be @Shadow");
             }
             String name = field.getName();
             if (clazz.containsField(name) != null) {
@@ -234,6 +242,10 @@ public final class WeaveMerger {
             throw new WeaveException(weave.name() + " uses invokedynamic but " + target.name
                     + " is older than Java 7");
         }
+    }
+
+    private void removeFinal(Field field) {
+        field.setAccessFlags(field.getAccessFlags() & ~Const.ACC_FINAL);
     }
 
     private static Field find(Field[] fields, Field wanted) {
