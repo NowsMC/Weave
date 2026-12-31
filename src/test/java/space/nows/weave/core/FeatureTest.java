@@ -48,6 +48,15 @@ class FeatureTest {
     }
 
     @Test
+    void skipsCallsAndWritesWhenTheConditionIsFalse() throws Exception {
+        Object ledger = ledger("ConditionWeave");
+        assertEquals(5, Harness.call(ledger, "add", 5));
+        Harness.call(ledger, "reset");
+        assertEquals(10, Harness.call(ledger, "add", 5));
+        assertEquals(Arrays.asList("before", "before"), log(ledger));
+    }
+
+    @Test
     void shiftsAnInjectionByInstructions() throws Exception {
         Object ledger = ledger("ShiftWeave");
         Harness.call(ledger, "add", 1);

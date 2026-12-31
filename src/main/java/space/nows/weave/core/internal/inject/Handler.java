@@ -15,6 +15,7 @@ public final class Handler {
         MODIFY_EXPRESSION("ModifyExpressionValue"),
         MODIFY_RETURN("ModifyReturnValue"),
         MODIFY_VARIABLE("ModifyVariable"),
+        CONDITION("WrapWithCondition"),
         REDIRECT("Redirect"),
         WRAP("Wrap");
 

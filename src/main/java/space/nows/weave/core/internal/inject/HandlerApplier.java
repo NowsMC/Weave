@@ -14,6 +14,7 @@ import org.apache.bcel.generic.InstructionHandle;
 import org.apache.bcel.generic.MethodGen;
 import space.nows.weave.core.internal.bytecode.BootstrapMethodTable;
 import space.nows.weave.core.internal.bytecode.Code;
+import space.nows.weave.core.internal.inject.invoke.ConditionApplier;
 import space.nows.weave.core.internal.inject.invoke.RedirectApplier;
 import space.nows.weave.core.internal.inject.invoke.WrapApplier;
 import space.nows.weave.core.internal.inject.modify.ArgumentModifier;
@@ -85,6 +86,9 @@ public final class HandlerApplier {
                             break;
                         case MODIFY_VARIABLE:
                             matches += VariableModifier.apply(target, handler, code, original);
+                            break;
+                        case CONDITION:
+                            matches += ConditionApplier.apply(target, handler, code);
                             break;
                         case REDIRECT:
                             matches += RedirectApplier.apply(target, handler, code, redirected);
