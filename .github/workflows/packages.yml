@@ -45,7 +45,7 @@ jobs:
 
       - name: Publish to GitHub Packages
         run: |
-          sh ./mvnw deploy -Prelease -Dgpg.keyname="$GPG_KEY_ID" \
+          sh ./mvnw deploy -Prelease -Dmaven.deploy.skip=false -Dgpg.keyname="$GPG_KEY_ID" \
             -DaltDeploymentRepository="github::https://maven.pkg.github.com/${{ github.repository }}"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
