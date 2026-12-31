@@ -20,6 +20,13 @@ class FeatureTest {
     }
 
     @Test
+    void appliesOneWeaveToSeveralTargets() throws Exception {
+        assertEquals(2, Harness.call(ledger("MultiTargetWeave"), "getOne"));
+        Class<?> other = Harness.weave("feature.Other", "feature.MultiTargetWeave");
+        assertEquals(101, Harness.call(other.getConstructor().newInstance(), "getOne"));
+    }
+
+    @Test
     void makesShadowedFinalFieldsWritable() throws Exception {
         Object ledger = ledger("MutableWeave");
         Harness.call(ledger, "reset");

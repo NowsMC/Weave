@@ -10,9 +10,9 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.CLASS)
 @Target(ElementType.TYPE)
 public @interface Weave {
-    Class<?> value() default void.class;
+    Class<?>[] value() default {};
 
-    String target() default "";
+    String[] target() default {};
 
     int priority() default 1000;
 }

@@ -58,24 +58,30 @@ public final class Annotations {
         return value == null ? fallback : ((EnumElementValue) value).getEnumValueString();
     }
 
-    public String className(String name) {
+    public List<String> classNames(String name) {
+        List<String> result = new ArrayList<>();
+        for (ElementValue element : elements(name)) {
+            String descriptor = ((ClassElementValue) element).getClassString();
+            if (descriptor.startsWith("L")) {
+                result.add(descriptor.substring(1, descriptor.length() - 1).replace('/', '.'));
+            }
+        }
+        return result;
+    }
+
+    private ElementValue[] elements(String name) {
         ElementValue value = value(name);
         if (value == null) {
-            return null;
+            return new ElementValue[0];
         }
-        String descriptor = ((ClassElementValue) value).getClassString();
-        return descriptor.startsWith("L")
-                ? descriptor.substring(1, descriptor.length() - 1).replace('/', '.')
-                : null;
+        return value instanceof ArrayElementValue
+                ? ((ArrayElementValue) value).getElementValuesArray() : new ElementValue[] {value};
     }
 
     public List<String> strings(String name) {
         List<String> result = new ArrayList<>();
-        ElementValue value = value(name);
-        if (value instanceof ArrayElementValue) {
-            for (ElementValue element : ((ArrayElementValue) value).getElementValuesArray()) {
-                result.add(element.stringifyValue());
-            }
+        for (ElementValue element : elements(name)) {
+            result.add(element.stringifyValue());
         }
         return result;
     }

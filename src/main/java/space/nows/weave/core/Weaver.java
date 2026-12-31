@@ -143,12 +143,13 @@ public final class Weaver {
                     if (bytes == null) {
                         throw new WeaveException("Weave class not found: " + name);
                     }
-                    WeaveClass weave = WeaveReader.read(name, bytes);
-                    if (mappings != null) {
-                        weave = new WeaveClass(name, mappings.runtimeClass(weave.target().replace('.', '/'))
-                                .replace('/', '.'), weave.priority(), bytes);
+                    for (WeaveClass weave : WeaveReader.read(name, bytes)) {
+                        if (mappings != null) {
+                            weave = new WeaveClass(name, mappings.runtimeClass(weave.target().replace('.', '/'))
+                                    .replace('/', '.'), weave.priority(), bytes);
+                        }
+                        byTarget.computeIfAbsent(weave.target(), key -> new ArrayList<>()).add(weave);
                     }
-                    byTarget.computeIfAbsent(weave.target(), key -> new ArrayList<>()).add(weave);
                 } catch (IOException e) {
                     throw new WeaveException("Cannot read weave class " + name, e);
                 }
