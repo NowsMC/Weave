@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FeatureTest {
     private static Object ledger(String... weaves) throws Exception {
@@ -88,5 +89,16 @@ class FeatureTest {
         java.lang.reflect.Field limit = ledger.getClass().getDeclaredField("limit");
         limit.setAccessible(true);
         assertEquals(99, limit.get(ledger));
+    }
+
+    @Test
+    void checksWeavesWithoutLoadingAndCanFilterThem() {
+        ClassSource source = ClassSource.of(FeatureTest.class.getClassLoader());
+        String weave = Harness.FIXTURES + "feature.MissingWeave";
+        List<String> problems = Weaver.builder().source(source).add(weave).build().check(source);
+        assertEquals(1, problems.size());
+        assertTrue(problems.get(0).contains("found 0"), problems.get(0));
+        assertTrue(Weaver.builder().source(source).filter((target, name) -> false).add(weave).build()
+                .targets().isEmpty());
     }
 }

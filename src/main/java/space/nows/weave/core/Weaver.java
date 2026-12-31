@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiPredicate;
+import java.util.stream.Collectors;
 
 public final class Weaver {
     public static final String INDEX_RESOURCE = "META-INF/weaves";
@@ -57,6 +58,24 @@ public final class Weaver {
 
     public boolean targets(String className) {
         return byTarget.containsKey(className);
+    }
+
+    public List<String> check(ClassSource classes) {
+        List<String> problems = new ArrayList<>();
+        for (String target : byTarget.keySet()) {
+            try {
+                byte[] bytes = classes.find(target);
+                if (bytes == null) {
+                    problems.add(target + ": class not found, needed by " + byTarget.get(target).stream()
+                            .map(WeaveClass::name).collect(Collectors.joining(", ")));
+                } else {
+                    transform(target, bytes, classes);
+                }
+            } catch (IOException | WeaveException e) {
+                problems.add(e.getMessage());
+            }
+        }
+        return problems;
     }
 
     public byte[] transform(String className, byte[] classBytes) {
