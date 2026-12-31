@@ -25,7 +25,9 @@ public @interface At {
 
         STORE,
 
-        LOAD
+        LOAD,
+
+        CONSTANT
     }
 
     enum Access { ANY, READ, WRITE }

@@ -62,7 +62,7 @@ public final class Selectors {
         return remapper == null ? text : remapper.mappings().runtimeDescriptor(text);
     }
 
-    String className(String name) {
+    public String className(String name) {
         String internal = name.replace('.', '/');
         return (remapper == null ? internal : remapper.mappings().runtimeClass(internal)).replace('/', '.');
     }

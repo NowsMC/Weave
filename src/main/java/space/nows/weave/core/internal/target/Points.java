@@ -75,6 +75,14 @@ public final class Points {
             case "NEW":
                 found = allocations(target, code, within(target, code, slice), at.string("target", ""));
                 break;
+            case "CONSTANT":
+                for (InstructionHandle handle : within(target, code, slice)) {
+                    if (Constants.matches(Constants.value(code.instruction(handle), pool),
+                            at.string("target", ""), target.selectors)) {
+                        found.add(handle);
+                    }
+                }
+                break;
             default:
                 List<MemberSelector> selectors = target.selectors.parse(at.string("target", ""));
                 String access = at.enumName("access", "ANY");
@@ -122,7 +130,10 @@ public final class Points {
         Set<String> found = new LinkedHashSet<>();
         for (InstructionHandle handle : code.original) {
             Instruction instruction = code.instruction(handle);
-            if (kind.equals("NEW") && instruction instanceof NEW) {
+            if (kind.equals("CONSTANT") && Constants.value(instruction, pool) != null) {
+                Object value = Constants.value(instruction, pool);
+                found.add(value == Constants.NULL ? "null" : String.valueOf(value));
+            } else if (kind.equals("NEW") && instruction instanceof NEW) {
                 found.add(((NEW) instruction).getLoadClassType(pool).getClassName());
             } else if (kind.equals("INVOKE") && instruction instanceof InvokeInstruction
                     && instruction.getOpcode() != Const.INVOKEDYNAMIC) {

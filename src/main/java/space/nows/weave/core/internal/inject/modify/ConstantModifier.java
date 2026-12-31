@@ -2,17 +2,12 @@ package space.nows.weave.core.internal.inject.modify;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.apache.bcel.Const;
-import org.apache.bcel.generic.ConstantPoolGen;
-import org.apache.bcel.generic.ConstantPushInstruction;
-import org.apache.bcel.generic.Instruction;
 import org.apache.bcel.generic.InstructionHandle;
 import org.apache.bcel.generic.InstructionList;
-import org.apache.bcel.generic.LDC2_W;
-import org.apache.bcel.generic.LDC;
 import org.apache.bcel.generic.Type;
 import space.nows.weave.core.internal.bytecode.Code;
 import space.nows.weave.core.internal.inject.Handler;
+import space.nows.weave.core.internal.target.Constants;
 import space.nows.weave.core.internal.target.Points;
 import space.nows.weave.core.internal.target.TargetContext;
 
@@ -28,7 +23,7 @@ public final class ConstantModifier {
         Modifiers.checkUnary(handler, code, type);
         List<InstructionHandle> points = new ArrayList<>();
         for (InstructionHandle handle : Points.within(target, code, handler.slice())) {
-            if (wanted.contains(value(code.instruction(handle), target.pool))) {
+            if (wanted.contains(Constants.value(code.instruction(handle), target.pool))) {
                 points.add(handle);
             }
         }
@@ -64,29 +59,5 @@ public final class ConstantModifier {
             throw handler.error("set exactly one kind of constant value");
         }
         return result;
-    }
-
-    private static Object value(Instruction instruction, ConstantPoolGen pool) {
-        if (instruction instanceof LDC) {
-            return ((LDC) instruction).getValue(pool);
-        }
-        if (instruction instanceof LDC2_W) {
-            return ((LDC2_W) instruction).getValue(pool);
-        }
-        if (!(instruction instanceof ConstantPushInstruction)) {
-            return null;
-        }
-        Number number = ((ConstantPushInstruction) instruction).getValue();
-        short opcode = instruction.getOpcode();
-        if (opcode == Const.LCONST_0 || opcode == Const.LCONST_1) {
-            return number.longValue();
-        }
-        if (opcode >= Const.FCONST_0 && opcode <= Const.FCONST_2) {
-            return number.floatValue();
-        }
-        if (opcode == Const.DCONST_0 || opcode == Const.DCONST_1) {
-            return number.doubleValue();
-        }
-        return number.intValue();
     }
 }
