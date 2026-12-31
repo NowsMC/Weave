@@ -30,6 +30,8 @@ jobs:
           java-version: '17'
           cache: maven
           server-id: github
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
 
       - name: Set version from tag
         run: |
@@ -42,8 +44,10 @@ jobs:
             -DnewVersion="$VERSION" -DgenerateBackupPoms=false
 
       - name: Publish to GitHub Packages
-        run: >
-          sh ./mvnw deploy -Prelease -Dgpg.skip=true
-          -DaltDeploymentRepository=github::https://maven.pkg.github.com/${{ github.repository }}
+        run: |
+          sh ./mvnw deploy -Prelease -Dgpg.keyname="$GPG_KEY_ID" \
+            -DaltDeploymentRepository="github::https://maven.pkg.github.com/${{ github.repository }}"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          GPG_KEY_ID: ${{ vars.GPG_KEY_ID }}
