@@ -21,4 +21,6 @@ public @interface ModifyVariable {
     int ordinal() default -1;
 
     int require() default 1;
+
+    int allow() default -1;
 }

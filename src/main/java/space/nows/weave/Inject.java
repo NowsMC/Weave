@@ -17,4 +17,6 @@ public @interface Inject {
     boolean cancellable() default false;
 
     int require() default 1;
+
+    int allow() default -1;
 }

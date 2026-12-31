@@ -20,6 +20,15 @@ class FeatureTest {
     }
 
     @Test
+    void injectsIntoSeveralMethodsWithWildcards() throws Exception {
+        Object ledger = ledger("WildcardWeave");
+        assertEquals(1, Harness.call(ledger, "getOne"));
+        assertEquals(2, Harness.call(ledger, "getTwo"));
+        Harness.call(ledger, "reset");
+        assertEquals(Arrays.asList("getOne", "getTwo", "reset"), log(ledger));
+    }
+
+    @Test
     void appliesOneWeaveToSeveralTargets() throws Exception {
         assertEquals(2, Harness.call(ledger("MultiTargetWeave"), "getOne"));
         Class<?> other = Harness.weave("feature.Other", "feature.MultiTargetWeave");

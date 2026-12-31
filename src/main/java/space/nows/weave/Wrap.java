@@ -15,4 +15,6 @@ public @interface Wrap {
     At at();
 
     int require() default 1;
+
+    int allow() default -1;
 }

@@ -58,5 +58,9 @@ public final class Handler {
         if (matches < required) {
             throw error("expected at least " + required + " injection point(s), found " + matches + hint);
         }
+        int allowed = annotation.integer("allow", -1);
+        if (allowed >= 0 && matches > allowed) {
+            throw error("expected at most " + allowed + " injection point(s), found " + matches);
+        }
     }
 }

@@ -15,4 +15,6 @@ public @interface Redirect {
     At at();
 
     int require() default 1;
+
+    int allow() default -1;
 }
