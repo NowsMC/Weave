@@ -72,13 +72,18 @@ final class InjectApplier {
         Type[] arguments = code.method.getArgumentTypes();
         Type[] full = Arrays.copyOf(arguments, arguments.length + 1);
         full[arguments.length] = callback;
+        if (parameters.length > 0 && parameters[parameters.length - 1].equals(new ObjectType(INFO))) {
+            full[arguments.length] = parameters[parameters.length - 1];
+        }
         boolean passArguments = Arrays.equals(parameters, full);
         if (!handler.method.getReturnType().equals(Type.VOID)
-                || (!passArguments && !Arrays.equals(parameters, new Type[] {callback}))) {
+                || (!passArguments && !Arrays.equals(parameters, new Type[] {full[arguments.length]}))) {
             throw handler.error("handler must be void and take " + Arrays.toString(full)
                     + " or just [" + callback + "]");
         }
-        handler.checkStatic(code.method.isStatic());
+        if (code.method.isStatic()) {
+            handler.checkStatic(true);
+        }
         return passArguments;
     }
 
@@ -110,7 +115,7 @@ final class InjectApplier {
         int callback = code.newLocal(Type.OBJECT);
         out.append(InstructionFactory.createStore(Type.OBJECT, callback));
 
-        if (!code.method.isStatic()) {
+        if (!handler.method.isStatic()) {
             out.append(new ALOAD(0));
         }
         if (passArguments) {
