@@ -77,6 +77,8 @@
     <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
     <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
     <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
+    <properties-maven-plugin.version>1.2.1</properties-maven-plugin.version>
+    <s3-storage-wagon.version>2.3</s3-storage-wagon.version>
   </properties>
 
   <dependencies>
@@ -94,6 +96,13 @@
   </dependencies>
 
   <build>
+    <extensions>
+      <extension>
+        <groupId>com.gkatzioura.maven.cloud</groupId>
+        <artifactId>s3-storage-wagon</artifactId>
+        <version>${s3-storage-wagon.version}</version>
+      </extension>
+    </extensions>
     <resources>
       <resource>
         <directory>src/main/resources</directory>
@@ -222,6 +231,73 @@
   </build>
 
   <profiles>
+    <profile>
+      <id>b2-publish</id>
+      <properties>
+        <maven.deploy.skip>false</maven.deploy.skip>
+      </properties>
+      <distributionManagement>
+        <repository>
+          <id>nows-b2</id>
+          <url>s3://nows-space-files/maven</url>
+        </repository>
+      </distributionManagement>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>properties-maven-plugin</artifactId>
+            <version>${properties-maven-plugin.version}</version>
+            <executions>
+              <execution>
+                <id>read-env-file</id>
+                <phase>validate</phase>
+                <goals>
+                  <goal>read-project-properties</goal>
+                </goals>
+                <configuration>
+                  <files>
+                    <file>${maven.multiModuleProjectDirectory}/.env</file>
+                  </files>
+                  <quiet>true</quiet>
+                </configuration>
+              </execution>
+              <execution>
+                <id>b2-credentials</id>
+                <phase>validate</phase>
+                <goals>
+                  <goal>set-system-properties</goal>
+                </goals>
+                <configuration>
+                  <properties>
+                    <property>
+                      <name>aws.accessKeyId</name>
+                      <value>${keyID}</value>
+                    </property>
+                    <property>
+                      <name>aws.secretKey</name>
+                      <value>${applicationKey}</value>
+                    </property>
+                    <property>
+                      <name>aws.region</name>
+                      <value>us-east-005</value>
+                    </property>
+                    <property>
+                      <name>S3_ENDPOINT</name>
+                      <value>https://s3.us-east-005.backblazeb2.com</value>
+                    </property>
+                    <property>
+                      <name>S3_PATH_STYLE_ENABLED</name>
+                      <value>true</value>
+                    </property>
+                  </properties>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
     <profile>
       <id>release</id>
       <build>
