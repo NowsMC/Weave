@@ -36,6 +36,13 @@ class FeatureTest {
     }
 
     @Test
+    void shiftsAnInjectionByInstructions() throws Exception {
+        Object ledger = ledger("ShiftWeave");
+        Harness.call(ledger, "add", 1);
+        assertEquals(Arrays.asList("before", "shifted", "after"), log(ledger));
+    }
+
+    @Test
     void makesShadowedFinalFieldsWritable() throws Exception {
         Object ledger = ledger("MutableWeave");
         Harness.call(ledger, "reset");

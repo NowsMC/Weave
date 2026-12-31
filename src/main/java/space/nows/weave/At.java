@@ -30,7 +30,7 @@ public @interface At {
 
     enum Access { ANY, READ, WRITE }
 
-    enum Shift { BEFORE, AFTER }
+    enum Shift { BEFORE, AFTER, BY }
 
     Value value();
 
@@ -41,4 +41,6 @@ public @interface At {
     Access access() default Access.ANY;
 
     Shift shift() default Shift.BEFORE;
+
+    int by() default 0;
 }

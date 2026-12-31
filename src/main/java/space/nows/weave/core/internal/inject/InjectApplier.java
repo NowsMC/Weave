@@ -39,7 +39,9 @@ final class InjectApplier {
 
         String kind = at.enumName("value", "");
         boolean after = at.enumName("shift", "BEFORE").equals("AFTER");
-        for (InstructionHandle point : points) {
+        boolean by = at.enumName("shift", "BEFORE").equals("BY");
+        for (InstructionHandle found : points) {
+            InstructionHandle point = by ? shift(handler, code, found, at.integer("by", 0)) : found;
             boolean atReturn = point.getInstruction() instanceof ReturnInstruction;
             if (after && atReturn) {
                 throw handler.error("cannot shift AFTER a return instruction");
@@ -55,7 +57,7 @@ final class InjectApplier {
             }
             InstructionList block = block(target, handler, code, callbackClass, cancellable,
                     passArguments, atReturn && !returnType.equals(Type.VOID), captures, slots);
-            if (kind.equals("HEAD")) {
+            if (kind.equals("HEAD") && !by) {
                 code.instructions.insert(point, block);
             } else if (after) {
                 code.appendAfter(point, block);
@@ -64,6 +66,14 @@ final class InjectApplier {
             }
         }
         return points.size();
+    }
+
+    private static InstructionHandle shift(Handler handler, Code code, InstructionHandle point, int by) {
+        int index = Arrays.asList(code.original).indexOf(point) + by;
+        if (index < 0 || index >= code.original.length) {
+            throw handler.error("shifting by " + by + " leaves the method");
+        }
+        return code.original[index];
     }
 
     private static boolean checkSignature(Handler handler, Code code, Type callback, int captured) {
