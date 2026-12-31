@@ -10,6 +10,7 @@ public final class Handler {
     public enum Kind {
         INJECT("Inject"),
         MODIFY_ARG("ModifyArg"),
+        MODIFY_ARGS("ModifyArgs"),
         MODIFY_CONSTANT("ModifyConstant"),
         MODIFY_RETURN("ModifyReturnValue"),
         MODIFY_VARIABLE("ModifyVariable"),

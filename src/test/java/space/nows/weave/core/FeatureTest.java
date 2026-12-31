@@ -36,6 +36,11 @@ class FeatureTest {
     }
 
     @Test
+    void modifiesAllArgumentsAtOnce() throws Exception {
+        assertEquals("item-z472.5", Harness.call(ledger("ArgsWeave"), "label", 3));
+    }
+
+    @Test
     void shiftsAnInjectionByInstructions() throws Exception {
         Object ledger = ledger("ShiftWeave");
         Harness.call(ledger, "add", 1);
