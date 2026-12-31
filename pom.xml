@@ -167,6 +167,7 @@
         <configuration>
           <archive>
             <manifestEntries>
+              <Main-Class>space.nows.weave.tool.Check</Main-Class>
               <Premain-Class>space.nows.weave.agent.WeaveAgent</Premain-Class>
               <Agent-Class>space.nows.weave.agent.WeaveAgent</Agent-Class>
               <Can-Retransform-Classes>true</Can-Retransform-Classes>
