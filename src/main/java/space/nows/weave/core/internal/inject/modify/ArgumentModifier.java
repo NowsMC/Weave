@@ -22,7 +22,7 @@ public final class ArgumentModifier {
         if (!at.enumName("value", "").equals("INVOKE")) {
             throw handler.error("@ModifyArg needs @At INVOKE");
         }
-        List<InstructionHandle> points = Points.find(target, code, at);
+        List<InstructionHandle> points = Points.find(target, code, at, handler.slice());
         for (InstructionHandle point : points) {
             InvokeInstruction invoke = (InvokeInstruction) point.getInstruction();
             Type[] arguments = invoke.getArgumentTypes(target.pool);

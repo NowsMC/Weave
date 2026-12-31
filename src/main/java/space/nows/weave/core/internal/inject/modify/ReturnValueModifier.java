@@ -8,6 +8,7 @@ import org.apache.bcel.generic.ReturnInstruction;
 import org.apache.bcel.generic.Type;
 import space.nows.weave.core.internal.bytecode.Code;
 import space.nows.weave.core.internal.inject.Handler;
+import space.nows.weave.core.internal.target.Points;
 import space.nows.weave.core.internal.target.TargetContext;
 
 public final class ReturnValueModifier {
@@ -21,7 +22,7 @@ public final class ReturnValueModifier {
         }
         Modifiers.checkUnary(handler, code, type);
         List<InstructionHandle> points = new ArrayList<>();
-        for (InstructionHandle handle : code.original) {
+        for (InstructionHandle handle : Points.within(target, code, handler.slice())) {
             if (code.instruction(handle) instanceof ReturnInstruction) {
                 points.add(handle);
             }

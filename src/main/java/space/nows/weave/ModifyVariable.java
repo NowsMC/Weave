@@ -14,6 +14,8 @@ public @interface ModifyVariable {
 
     At at();
 
+    Slice slice() default @Slice;
+
     String name() default "";
 
     int index() default -1;

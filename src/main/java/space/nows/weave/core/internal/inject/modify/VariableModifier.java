@@ -41,7 +41,11 @@ public final class VariableModifier {
         Map<InstructionHandle, Integer> slots = new LinkedHashMap<>();
         if (access) {
             WeaveException rejected = null;
+            List<InstructionHandle> range = Points.within(target, code, handler.slice());
             for (int i = 0; i < code.original.length; i++) {
+                if (!range.contains(code.original[i])) {
+                    continue;
+                }
                 Instruction instruction = code.instruction(code.original[i]);
                 boolean matches = store ? instruction instanceof StoreInstruction || instruction instanceof IINC
                         : instruction instanceof LoadInstruction;
@@ -62,7 +66,7 @@ public final class VariableModifier {
                 throw rejected;
             }
         } else {
-            for (InstructionHandle point : Points.find(target, code, at)) {
+            for (InstructionHandle point : Points.find(target, code, at, handler.slice())) {
                 slots.put(point, capture.slot(target, handler, code, original, point));
             }
         }

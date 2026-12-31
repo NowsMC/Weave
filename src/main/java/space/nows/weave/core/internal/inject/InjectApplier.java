@@ -35,7 +35,7 @@ final class InjectApplier {
         List<LocalCapture> captures = LocalCapture.of(handler.method);
         boolean passArguments = checkSignature(handler, code, new ObjectType(callbackClass), captures.size());
 
-        List<InstructionHandle> points = Points.find(target, code, at);
+        List<InstructionHandle> points = Points.find(target, code, at, handler.slice());
 
         String kind = at.enumName("value", "");
         boolean after = at.enumName("shift", "BEFORE").equals("AFTER");

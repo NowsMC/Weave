@@ -24,6 +24,8 @@ public @interface ModifyConstant {
 
     int ordinal() default -1;
 
+    Slice slice() default @Slice;
+
     int require() default 1;
 
     int allow() default -1;

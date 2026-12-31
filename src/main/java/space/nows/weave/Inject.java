@@ -14,6 +14,8 @@ public @interface Inject {
 
     At at();
 
+    Slice slice() default @Slice;
+
     boolean cancellable() default false;
 
     int require() default 1;

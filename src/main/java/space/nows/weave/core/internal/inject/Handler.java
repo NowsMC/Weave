@@ -47,6 +47,10 @@ public final class Handler {
         return annotation.nested("at");
     }
 
+    public Annotations slice() {
+        return annotation.nested("slice");
+    }
+
     void checkStatic(boolean targetIsStatic) {
         if (method.isStatic() != targetIsStatic) {
             throw error("handler must " + (targetIsStatic ? "" : "not ") + "be static");

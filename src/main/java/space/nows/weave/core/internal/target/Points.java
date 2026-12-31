@@ -1,6 +1,7 @@
 package space.nows.weave.core.internal.target;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -14,6 +15,7 @@ import org.apache.bcel.generic.InstructionHandle;
 import org.apache.bcel.generic.InvokeInstruction;
 import org.apache.bcel.generic.NEW;
 import org.apache.bcel.generic.ReturnInstruction;
+import space.nows.weave.core.WeaveException;
 import space.nows.weave.core.internal.bytecode.Code;
 import space.nows.weave.core.internal.inject.invoke.Construction;
 import space.nows.weave.core.internal.model.Annotations;
@@ -22,7 +24,37 @@ public final class Points {
     private Points() {
     }
 
-    public static List<InstructionHandle> find(TargetContext target, Code code, Annotations at) {
+    public static List<InstructionHandle> within(TargetContext target, Code code, Annotations slice) {
+        List<InstructionHandle> all = Arrays.asList(code.original);
+        if (slice == null) {
+            return all;
+        }
+        int from = 0;
+        int to = all.size() - 1;
+        Annotations bound = slice.nested("from");
+        if (bound != null) {
+            from = all.indexOf(bound(target, code, bound, "from"));
+        }
+        bound = slice.nested("to");
+        if (bound != null) {
+            to = all.indexOf(bound(target, code, bound, "to"));
+        }
+        if (from > to) {
+            throw new WeaveException("@Slice of " + code.method.getName() + " ends before it starts");
+        }
+        return all.subList(from, to + 1);
+    }
+
+    private static InstructionHandle bound(TargetContext target, Code code, Annotations at, String side) {
+        List<InstructionHandle> found = find(target, code, at, null);
+        if (found.isEmpty()) {
+            throw new WeaveException("@Slice " + side + " matches nothing in " + target.name + "."
+                    + code.method.getName() + describe(target, code, at));
+        }
+        return found.get(0);
+    }
+
+    public static List<InstructionHandle> find(TargetContext target, Code code, Annotations at, Annotations slice) {
         ConstantPoolGen pool = target.pool;
         String kind = at.enumName("value", "");
         List<InstructionHandle> found = new ArrayList<>();
@@ -31,7 +63,7 @@ public final class Points {
                 return Collections.singletonList(head(code, pool));
             case "RETURN":
             case "TAIL":
-                for (InstructionHandle handle : code.original) {
+                for (InstructionHandle handle : within(target, code, slice)) {
                     if (code.instruction(handle) instanceof ReturnInstruction) {
                         found.add(handle);
                     }
@@ -41,11 +73,11 @@ public final class Points {
                 }
                 break;
             case "NEW":
-                found = allocations(target, code, at.string("target", ""));
+                found = allocations(target, code, within(target, code, slice), at.string("target", ""));
                 break;
             default:
                 List<MemberSelector> selectors = target.selectors.parse(at.string("target", ""));
-                for (InstructionHandle handle : code.original) {
+                for (InstructionHandle handle : within(target, code, slice)) {
                     if (selectors.stream()
                             .anyMatch(selector -> matches(code.instruction(handle), kind, selector, pool))) {
                         found.add(handle);
@@ -59,12 +91,13 @@ public final class Points {
         return ordinal < found.size() ? Collections.singletonList(found.get(ordinal)) : Collections.emptyList();
     }
 
-    private static List<InstructionHandle> allocations(TargetContext target, Code code, String text) {
+    private static List<InstructionHandle> allocations(TargetContext target, Code code,
+                                                      List<InstructionHandle> range, String text) {
         int paren = text.indexOf('(');
         String type = target.selectors.className(paren < 0 ? text : text.substring(0, paren));
         String descriptor = paren < 0 ? null : target.selectors.descriptor(text.substring(paren));
         List<InstructionHandle> found = new ArrayList<>();
-        for (InstructionHandle handle : code.original) {
+        for (InstructionHandle handle : range) {
             Instruction instruction = code.instruction(handle);
             if (!(instruction instanceof NEW)
                     || !((NEW) instruction).getLoadClassType(target.pool).getClassName().equals(type)) {

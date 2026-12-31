@@ -26,7 +26,7 @@ public final class RedirectApplier {
         if (!kind.equals("INVOKE") && !kind.equals("FIELD") && !kind.equals("NEW")) {
             throw handler.error("@Redirect needs @At INVOKE, FIELD or NEW");
         }
-        List<InstructionHandle> points = Points.find(target, code, at);
+        List<InstructionHandle> points = Points.find(target, code, at, handler.slice());
 
         if (code.method.isStatic() && !handler.method.isStatic()) {
             throw handler.error("handler must be static because the target method is");

@@ -14,6 +14,8 @@ public @interface ModifyArg {
 
     At at();
 
+    Slice slice() default @Slice;
+
     int index() default -1;
 
     int require() default 1;

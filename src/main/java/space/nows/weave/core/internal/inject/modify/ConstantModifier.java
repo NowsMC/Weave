@@ -13,6 +13,7 @@ import org.apache.bcel.generic.LDC;
 import org.apache.bcel.generic.Type;
 import space.nows.weave.core.internal.bytecode.Code;
 import space.nows.weave.core.internal.inject.Handler;
+import space.nows.weave.core.internal.target.Points;
 import space.nows.weave.core.internal.target.TargetContext;
 
 public final class ConstantModifier {
@@ -26,7 +27,7 @@ public final class ConstantModifier {
                 : first instanceof Float ? Type.FLOAT : first instanceof Double ? Type.DOUBLE : Type.STRING;
         Modifiers.checkUnary(handler, code, type);
         List<InstructionHandle> points = new ArrayList<>();
-        for (InstructionHandle handle : code.original) {
+        for (InstructionHandle handle : Points.within(target, code, handler.slice())) {
             if (wanted.contains(value(code.instruction(handle), target.pool))) {
                 points.add(handle);
             }

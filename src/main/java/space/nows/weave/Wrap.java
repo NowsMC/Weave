@@ -14,6 +14,8 @@ public @interface Wrap {
 
     At at();
 
+    Slice slice() default @Slice;
+
     int require() default 1;
 
     int allow() default -1;

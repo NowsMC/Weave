@@ -112,7 +112,7 @@ public final class HandlerApplier {
         if (!kind.equals("INVOKE") && !kind.equals("FIELD") && !kind.equals("NEW")) {
             throw handler.error("@Wrap needs @At INVOKE, FIELD or NEW");
         }
-        List<InstructionHandle> points = Points.find(target, code, at);
+        List<InstructionHandle> points = Points.find(target, code, at, handler.slice());
         for (InstructionHandle point : points) {
             if (redirected.contains(point)) {
                 throw handler.error("a @Redirect already replaced this instruction");
