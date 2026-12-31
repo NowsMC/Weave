@@ -12,6 +12,7 @@ public final class Handler {
         MODIFY_ARG("ModifyArg"),
         MODIFY_ARGS("ModifyArgs"),
         MODIFY_CONSTANT("ModifyConstant"),
+        MODIFY_EXPRESSION("ModifyExpressionValue"),
         MODIFY_RETURN("ModifyReturnValue"),
         MODIFY_VARIABLE("ModifyVariable"),
         REDIRECT("Redirect"),

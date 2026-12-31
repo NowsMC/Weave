@@ -18,6 +18,7 @@ import space.nows.weave.core.internal.inject.invoke.RedirectApplier;
 import space.nows.weave.core.internal.inject.invoke.WrapApplier;
 import space.nows.weave.core.internal.inject.modify.ArgumentModifier;
 import space.nows.weave.core.internal.inject.modify.ArgumentsModifier;
+import space.nows.weave.core.internal.inject.modify.ExpressionModifier;
 import space.nows.weave.core.internal.inject.modify.ConstantModifier;
 import space.nows.weave.core.internal.inject.modify.ReturnValueModifier;
 import space.nows.weave.core.internal.inject.modify.VariableModifier;
@@ -75,6 +76,9 @@ public final class HandlerApplier {
                             break;
                         case MODIFY_CONSTANT:
                             matches += ConstantModifier.apply(target, handler, code);
+                            break;
+                        case MODIFY_EXPRESSION:
+                            matches += ExpressionModifier.apply(target, handler, code);
                             break;
                         case MODIFY_RETURN:
                             matches += ReturnValueModifier.apply(target, handler, code);

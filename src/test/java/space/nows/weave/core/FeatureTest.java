@@ -41,6 +41,13 @@ class FeatureTest {
     }
 
     @Test
+    void modifiesExpressionValuesWithinASlice() throws Exception {
+        Object ledger = ledger("ExpressionWeave");
+        assertEquals(32, Harness.call(ledger, "sizes"));
+        assertEquals(1005, Harness.call(ledger, "add", 5));
+    }
+
+    @Test
     void shiftsAnInjectionByInstructions() throws Exception {
         Object ledger = ledger("ShiftWeave");
         Harness.call(ledger, "add", 1);

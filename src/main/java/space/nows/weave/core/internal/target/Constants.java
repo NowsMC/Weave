@@ -41,6 +41,25 @@ public final class Constants {
         return number.intValue();
     }
 
+    public static Type type(Object value) {
+        if (value == NULL) {
+            return null;
+        }
+        if (value instanceof Integer) {
+            return Type.INT;
+        }
+        if (value instanceof Long) {
+            return Type.LONG;
+        }
+        if (value instanceof Float) {
+            return Type.FLOAT;
+        }
+        if (value instanceof Double) {
+            return Type.DOUBLE;
+        }
+        return value instanceof String ? Type.STRING : Type.CLASS;
+    }
+
     static boolean matches(Object value, String target, Selectors selectors) {
         if (value == null) {
             return false;
