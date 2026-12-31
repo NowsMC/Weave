@@ -48,6 +48,7 @@ public final class HandlerApplier {
         Set<InstructionHandle> redirected = new HashSet<>();
         Map<InstructionHandle, List<Handler>> wraps = new LinkedHashMap<>();
         Map<InstructionHandle, Code> wrapped = new HashMap<>();
+        Map<String, List<Handler>> methodWraps = new LinkedHashMap<>();
         for (Handler.Kind kind : Handler.Kind.values()) {
             for (Handler handler : handlers) {
                 if (handler.kind != kind) {
@@ -58,6 +59,11 @@ public final class HandlerApplier {
                 StringBuilder hint = new StringBuilder();
                 for (Method method : methods(handler)) {
                     String key = method.getName() + method.getSignature();
+                    if (kind == Handler.Kind.WRAP_METHOD) {
+                        methodWraps.computeIfAbsent(key, k -> new ArrayList<>()).add(handler);
+                        matches++;
+                        continue;
+                    }
                     Code code = edited.get(key);
                     if (code == null) {
                         code = new Code(new MethodGen(method, target.name, target.pool));
@@ -114,6 +120,14 @@ public final class HandlerApplier {
             method.setMaxStack();
             target.clazz.replaceMethod(originals.get(entry.getKey()), method.getMethod());
             dirty.add(entry.getKey());
+        }
+        for (Map.Entry<String, List<Handler>> entry : methodWraps.entrySet()) {
+            for (Method method : target.clazz.getMethods()) {
+                if (entry.getKey().equals(method.getName() + method.getSignature())) {
+                    wrapper.wrapMethod(method, entry.getValue());
+                    break;
+                }
+            }
         }
     }
 

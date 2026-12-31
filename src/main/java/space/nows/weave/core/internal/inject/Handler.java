@@ -17,7 +17,8 @@ public final class Handler {
         MODIFY_VARIABLE("ModifyVariable"),
         CONDITION("WrapWithCondition"),
         REDIRECT("Redirect"),
-        WRAP("Wrap");
+        WRAP("Wrap"),
+        WRAP_METHOD("WrapMethod");
 
         public final String annotation;
 

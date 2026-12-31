@@ -1,10 +1,14 @@
 package space.nows.weave.core.internal.inject.invoke;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.function.IntSupplier;
 import org.apache.bcel.Const;
+import org.apache.bcel.classfile.Attribute;
+import org.apache.bcel.classfile.ExceptionTable;
+import org.apache.bcel.classfile.Method;
 import org.apache.bcel.generic.ALOAD;
 import org.apache.bcel.generic.ArrayType;
 import org.apache.bcel.generic.FieldInstruction;
@@ -61,7 +65,7 @@ public final class WrapApplier {
             List<Type> expected = new ArrayList<>(operands.consumed);
             expected.add(new ObjectType(OPERATION));
             if (!handler.method.getReturnType().equals(operands.produced)
-                    || !java.util.Arrays.equals(handler.method.getArgumentTypes(), expected.toArray(new Type[0]))) {
+                    || !Arrays.equals(handler.method.getArgumentTypes(), expected.toArray(new Type[0]))) {
                 throw handler.error("handler must be " + operands.produced + " " + expected);
             }
             if (!handler.method.isStatic() && !capture) {
@@ -71,7 +75,7 @@ public final class WrapApplier {
 
         String next = original(allocation, instruction, operands, capture);
         for (int i = handlers.size() - 1; i > 0; i--) {
-            next = link(handlers.get(i), operands, next, capture);
+            next = link(handlers.get(i), operands.consumed, operands.produced, next, capture);
         }
 
         InstructionList block = new InstructionList();
@@ -90,6 +94,80 @@ public final class WrapApplier {
         target.invokeMerged(block, first.method, first.mergedName);
         code.insertBefore(point, block);
         point.setInstruction(InstructionConst.NOP);
+    }
+
+    public void wrapMethod(Method method, List<Handler> handlers) {
+        Handler first = handlers.get(0);
+        if (method.getName().startsWith("<")) {
+            throw first.error("@WrapMethod cannot wrap constructors or static initializers");
+        }
+        if (target.clazz.getMajor() < Const.MAJOR_1_8) {
+            throw first.error("@WrapMethod needs a target compiled for Java 8 or newer");
+        }
+        boolean capture = !method.isStatic();
+        Type produced = Type.getReturnType(method.getSignature());
+        List<Type> arguments = Arrays.asList(Type.getArgumentTypes(method.getSignature()));
+        List<Type> expected = new ArrayList<>(arguments);
+        expected.add(new ObjectType(OPERATION));
+        for (Handler handler : handlers) {
+            if (!handler.method.getReturnType().equals(produced)
+                    || !Arrays.equals(handler.method.getArgumentTypes(), expected.toArray(new Type[0]))) {
+                throw handler.error("handler must be " + produced + " " + expected);
+            }
+            if (!handler.method.isStatic() && !capture) {
+                throw handler.error("handler must be static because the target method is");
+            }
+        }
+
+        String movedName = target.uniqueName(method.getName());
+        int nameIndex = target.pool.addUtf8(movedName);
+        Method moved = method.copy(target.pool.getConstantPool());
+        moved.setNameIndex(nameIndex);
+        moved.setAccessFlags(method.getAccessFlags()
+                & (Const.ACC_STATIC | Const.ACC_SYNCHRONIZED | Const.ACC_STRICT)
+                | Const.ACC_PRIVATE | Const.ACC_SYNTHETIC);
+        moved.setAttributes(Arrays.stream(method.getAttributes())
+                .filter(attribute -> attribute instanceof org.apache.bcel.classfile.Code
+                        || attribute instanceof ExceptionTable)
+                .toArray(Attribute[]::new));
+        target.clazz.addMethod(moved);
+        dirty.add(movedName + method.getSignature());
+
+        InstructionList body = new InstructionList();
+        if (capture) {
+            body.append(new ALOAD(0));
+        }
+        unpack(body, arguments, capture ? 1 : 0);
+        target.invokeMerged(body, moved, movedName);
+        String next = bridge(body, produced, capture);
+        for (int i = handlers.size() - 1; i > 0; i--) {
+            next = link(handlers.get(i), arguments, produced, next, capture);
+        }
+
+        InstructionList code = new InstructionList();
+        if (!first.method.isStatic()) {
+            code.append(new ALOAD(0));
+        }
+        int slot = capture ? 1 : 0;
+        for (Type argument : arguments) {
+            code.append(InstructionFactory.createLoad(argument, slot));
+            slot += argument.getSize();
+        }
+        operation(code, next, capture);
+        target.invokeMerged(code, first.method, first.mergedName);
+        code.append(InstructionFactory.createReturn(produced));
+
+        MethodGen outer = new MethodGen(method, target.name, target.pool);
+        outer.removeLocalVariables();
+        outer.removeLineNumbers();
+        outer.removeExceptionHandlers();
+        outer.removeCodeAttributes();
+        outer.setInstructionList(code);
+        outer.setAccessFlags(method.getAccessFlags() & ~Const.ACC_SYNCHRONIZED);
+        outer.setMaxLocals(slot);
+        outer.setMaxStack();
+        target.clazz.replaceMethod(method, outer.getMethod());
+        dirty.add(method.getName() + method.getSignature());
     }
 
     private void check(Handler handler, Code code, Instruction instruction, boolean construction) {
@@ -122,15 +200,15 @@ public final class WrapApplier {
         return bridge(body, operands.produced, capture);
     }
 
-    private String link(Handler handler, Operands operands, String next, boolean capture) {
+    private String link(Handler handler, List<Type> consumed, Type produced, String next, boolean capture) {
         InstructionList body = new InstructionList();
         if (!handler.method.isStatic()) {
             body.append(new ALOAD(0));
         }
-        unpack(body, operands.consumed, capture ? 1 : 0);
+        unpack(body, consumed, capture ? 1 : 0);
         operation(body, next, capture);
         target.invokeMerged(body, handler.method, handler.mergedName);
-        return bridge(body, operands.produced, capture);
+        return bridge(body, produced, capture);
     }
 
     private void unpack(InstructionList out, List<Type> types, int arraySlot) {
@@ -155,7 +233,7 @@ public final class WrapApplier {
                 parameters, null, name, target.name, body, target.pool);
         method.setMaxLocals();
         method.setMaxStack();
-        org.apache.bcel.classfile.Method created = method.getMethod();
+        Method created = method.getMethod();
         target.clazz.addMethod(created);
         dirty.add(created.getName() + created.getSignature());
         return name;

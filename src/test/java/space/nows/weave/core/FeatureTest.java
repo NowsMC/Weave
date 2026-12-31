@@ -64,6 +64,24 @@ class FeatureTest {
     }
 
     @Test
+    void wrapsWholeMethods() throws Exception {
+        Object ledger = ledger("WrapMethodWeave", "OuterMethodWeave");
+        assertEquals(10, Harness.call(ledger, "add", 5));
+        assertEquals(Arrays.asList("before", "after", "before", "after"), log(ledger));
+        assertEquals(1700L, Harness.call(ledger, "square", 3L));
+    }
+
+    @Test
+    void wrapsAndModifiesInterfaceDefaultMethods() throws Exception {
+        ClassSource source = ClassSource.of(FeatureTest.class.getClassLoader());
+        String speaker = Harness.FIXTURES + "feature.Speaker";
+        Weaver weaver = Weaver.builder().source(source).add(Harness.FIXTURES + "feature.SpeakerWeave").build();
+        Class<?> impl = Harness.load(weaver, source, speaker + "$Impl", speaker);
+        Object woven = impl.getConstructor().newInstance();
+        assertEquals("> hi Bob?!", impl.getMethod("speak", String.class).invoke(woven, "Bob"));
+    }
+
+    @Test
     void makesShadowedFinalFieldsWritable() throws Exception {
         Object ledger = ledger("MutableWeave");
         Harness.call(ledger, "reset");
