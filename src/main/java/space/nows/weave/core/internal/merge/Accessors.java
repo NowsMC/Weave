@@ -7,7 +7,6 @@ import org.apache.bcel.classfile.Field;
 import org.apache.bcel.classfile.JavaClass;
 import org.apache.bcel.classfile.Method;
 import org.apache.bcel.generic.ALOAD;
-import org.apache.bcel.generic.FieldGen;
 import org.apache.bcel.generic.InstructionFactory;
 import org.apache.bcel.generic.InstructionList;
 import org.apache.bcel.generic.MethodGen;
@@ -83,9 +82,7 @@ final class Accessors {
             if (!accessor.bool("mutable")) {
                 throw new WeaveException(where + ": field " + name + " is final; set mutable = true");
             }
-            FieldGen changed = new FieldGen(field, target.pool);
-            changed.setAccessFlags(field.getAccessFlags() & ~Const.ACC_FINAL);
-            target.clazz.replaceField(field, changed.getField());
+            field.setAccessFlags(field.getAccessFlags() & ~Const.ACC_FINAL);
         }
         if (!isStatic) {
             code.append(new ALOAD(0));
