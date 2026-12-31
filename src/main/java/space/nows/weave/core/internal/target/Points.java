@@ -77,8 +77,9 @@ public final class Points {
                 break;
             default:
                 List<MemberSelector> selectors = target.selectors.parse(at.string("target", ""));
+                String access = at.enumName("access", "ANY");
                 for (InstructionHandle handle : within(target, code, slice)) {
-                    if (selectors.stream()
+                    if (accesses(code.instruction(handle), access) && selectors.stream()
                             .anyMatch(selector -> matches(code.instruction(handle), kind, selector, pool))) {
                         found.add(handle);
                     }
@@ -150,6 +151,15 @@ public final class Points {
                     field.getFieldName(pool), field.getSignature(pool));
         }
         return false;
+    }
+
+    private static boolean accesses(Instruction instruction, String access) {
+        if (access.equals("ANY")) {
+            return true;
+        }
+        short opcode = instruction.getOpcode();
+        return access.equals("READ") ? opcode == Const.GETFIELD || opcode == Const.GETSTATIC
+                : opcode == Const.PUTFIELD || opcode == Const.PUTSTATIC;
     }
 
     private static InstructionHandle head(Code code, ConstantPoolGen pool) {

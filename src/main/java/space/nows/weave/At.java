@@ -28,6 +28,8 @@ public @interface At {
         LOAD
     }
 
+    enum Access { ANY, READ, WRITE }
+
     enum Shift { BEFORE, AFTER }
 
     Value value();
@@ -35,6 +37,8 @@ public @interface At {
     String target() default "";
 
     int ordinal() default -1;
+
+    Access access() default Access.ANY;
 
     Shift shift() default Shift.BEFORE;
 }
