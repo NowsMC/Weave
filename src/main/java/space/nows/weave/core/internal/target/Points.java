@@ -82,7 +82,8 @@ public final class Points {
         return found;
     }
 
-    public static String describe(Code code, Annotations at, ConstantPoolGen pool) {
+    public static String describe(TargetContext target, Code code, Annotations at) {
+        ConstantPoolGen pool = target.pool;
         String kind = at.enumName("value", "");
         Set<String> found = new LinkedHashSet<>();
         for (InstructionHandle handle : code.original) {

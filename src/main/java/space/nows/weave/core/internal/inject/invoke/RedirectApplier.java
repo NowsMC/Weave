@@ -20,14 +20,13 @@ public final class RedirectApplier {
     private RedirectApplier() {
     }
 
-    public static void apply(TargetContext target, Handler handler, Code code, Set<InstructionHandle> taken) {
-        Annotations at = handler.annotation.nested("at");
+    public static int apply(TargetContext target, Handler handler, Code code, Set<InstructionHandle> taken) {
+        Annotations at = handler.at();
         String kind = at.enumName("value", "");
         if (!kind.equals("INVOKE") && !kind.equals("FIELD") && !kind.equals("NEW")) {
             throw handler.error("@Redirect needs @At INVOKE, FIELD or NEW");
         }
         List<InstructionHandle> points = Points.find(target, code, at);
-        handler.checkRequired(points.size(), Points.describe(code, at, target.pool));
 
         if (code.method.isStatic() && !handler.method.isStatic()) {
             throw handler.error("handler must be static because the target method is");
@@ -49,6 +48,7 @@ public final class RedirectApplier {
                 redirect(target, handler, code, point, false);
             }
         }
+        return points.size();
     }
 
     private static void redirect(TargetContext target, Handler handler, Code code, InstructionHandle point,

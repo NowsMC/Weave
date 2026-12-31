@@ -48,30 +48,32 @@ public final class HandlerApplier {
                 }
                 target.selectors = handler.selectors;
                 Code code = edit(handler, edited, originals);
+                Method original = originals.get(code.method.getName() + code.method.getSignature());
+                int matches;
                 switch (kind) {
                     case INJECT:
-                        InjectApplier.apply(target, handler, code,
-                                originals.get(code.method.getName() + code.method.getSignature()));
+                        matches = InjectApplier.apply(target, handler, code, original);
                         break;
                     case MODIFY_ARG:
-                        ArgumentModifier.apply(target, handler, code);
+                        matches = ArgumentModifier.apply(target, handler, code);
                         break;
                     case MODIFY_CONSTANT:
-                        ConstantModifier.apply(target, handler, code);
+                        matches = ConstantModifier.apply(target, handler, code);
                         break;
                     case MODIFY_RETURN:
-                        ReturnValueModifier.apply(target, handler, code);
+                        matches = ReturnValueModifier.apply(target, handler, code);
                         break;
                     case MODIFY_VARIABLE:
-                        VariableModifier.apply(target, handler, code,
-                                originals.get(code.method.getName() + code.method.getSignature()));
+                        matches = VariableModifier.apply(target, handler, code, original);
                         break;
-                    case WRAP:
-                        collectWrap(handler, code, redirected, wraps, wrapped);
+                    case REDIRECT:
+                        matches = RedirectApplier.apply(target, handler, code, redirected);
                         break;
                     default:
-                        RedirectApplier.apply(target, handler, code, redirected);
+                        matches = collectWrap(handler, code, redirected, wraps, wrapped);
                 }
+                String hint = handler.at() == null ? "" : Points.describe(target, code, handler.at());
+                handler.checkRequired(matches, hint);
             }
         }
         WrapApplier wrapper = new WrapApplier(target, bootstraps, dirty, target::nextId);
@@ -88,15 +90,14 @@ public final class HandlerApplier {
         }
     }
 
-    private void collectWrap(Handler handler, Code code, Set<InstructionHandle> redirected,
-                             Map<InstructionHandle, List<Handler>> wraps, Map<InstructionHandle, Code> wrapped) {
-        Annotations at = handler.annotation.nested("at");
+    private int collectWrap(Handler handler, Code code, Set<InstructionHandle> redirected,
+                            Map<InstructionHandle, List<Handler>> wraps, Map<InstructionHandle, Code> wrapped) {
+        Annotations at = handler.at();
         String kind = at.enumName("value", "");
         if (!kind.equals("INVOKE") && !kind.equals("FIELD") && !kind.equals("NEW")) {
             throw handler.error("@Wrap needs @At INVOKE, FIELD or NEW");
         }
         List<InstructionHandle> points = Points.find(target, code, at);
-        handler.checkRequired(points.size(), Points.describe(code, at, target.pool));
         for (InstructionHandle point : points) {
             if (redirected.contains(point)) {
                 throw handler.error("a @Redirect already replaced this instruction");
@@ -104,6 +105,7 @@ public final class HandlerApplier {
             wraps.computeIfAbsent(point, key -> new ArrayList<>()).add(handler);
             wrapped.put(point, code);
         }
+        return points.size();
     }
 
     private Code edit(Handler handler, Map<String, Code> edited, Map<String, Method> originals) {

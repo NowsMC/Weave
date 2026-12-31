@@ -19,7 +19,7 @@ public final class ConstantModifier {
     private ConstantModifier() {
     }
 
-    public static void apply(TargetContext target, Handler handler, Code code) {
+    public static int apply(TargetContext target, Handler handler, Code code) {
         List<Object> wanted = wanted(handler);
         Object first = wanted.get(0);
         Type type = first instanceof Integer ? Type.INT : first instanceof Long ? Type.LONG
@@ -32,12 +32,12 @@ public final class ConstantModifier {
             }
         }
         points = Modifiers.ordinal(handler, points);
-        handler.checkRequired(points.size());
         for (InstructionHandle point : points) {
             InstructionList block = new InstructionList();
             Modifiers.modify(target, handler, code, type, block);
             code.appendAfter(point, block);
         }
+        return points.size();
     }
 
     private static List<Object> wanted(Handler handler) {

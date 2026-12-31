@@ -14,7 +14,7 @@ public final class ReturnValueModifier {
     private ReturnValueModifier() {
     }
 
-    public static void apply(TargetContext target, Handler handler, Code code) {
+    public static int apply(TargetContext target, Handler handler, Code code) {
         Type type = code.method.getReturnType();
         if (type.equals(Type.VOID)) {
             throw handler.error("the target method returns nothing");
@@ -27,11 +27,11 @@ public final class ReturnValueModifier {
             }
         }
         points = Modifiers.ordinal(handler, points);
-        handler.checkRequired(points.size());
         for (InstructionHandle point : points) {
             InstructionList block = new InstructionList();
             Modifiers.modify(target, handler, code, type, block);
             code.insertBefore(point, block);
         }
+        return points.size();
     }
 }

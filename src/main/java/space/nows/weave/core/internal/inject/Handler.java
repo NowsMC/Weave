@@ -43,14 +43,14 @@ public final class Handler {
         return new WeaveException(weave.name() + "." + method.getName() + " -> " + weave.target() + ": " + problem);
     }
 
+    public Annotations at() {
+        return annotation.nested("at");
+    }
+
     void checkStatic(boolean targetIsStatic) {
         if (method.isStatic() != targetIsStatic) {
             throw error("handler must " + (targetIsStatic ? "" : "not ") + "be static");
         }
-    }
-
-    public void checkRequired(int matches) {
-        checkRequired(matches, "");
     }
 
     public void checkRequired(int matches, String hint) {

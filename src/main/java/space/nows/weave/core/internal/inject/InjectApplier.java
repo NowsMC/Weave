@@ -27,8 +27,8 @@ final class InjectApplier {
     private InjectApplier() {
     }
 
-    static void apply(TargetContext target, Handler handler, Code code, Method original) {
-        Annotations at = handler.annotation.nested("at");
+    static int apply(TargetContext target, Handler handler, Code code, Method original) {
+        Annotations at = handler.at();
         boolean cancellable = handler.annotation.bool("cancellable");
         Type returnType = code.method.getReturnType();
         String callbackClass = returnType.equals(Type.VOID) ? INFO : RETURNABLE;
@@ -36,7 +36,6 @@ final class InjectApplier {
         boolean passArguments = checkSignature(handler, code, new ObjectType(callbackClass), captures.size());
 
         List<InstructionHandle> points = Points.find(target, code, at);
-        handler.checkRequired(points.size(), Points.describe(code, at, target.pool));
 
         String kind = at.enumName("value", "");
         boolean after = at.enumName("shift", "BEFORE").equals("AFTER");
@@ -64,6 +63,7 @@ final class InjectApplier {
                 code.insertBefore(point, block);
             }
         }
+        return points.size();
     }
 
     private static boolean checkSignature(Handler handler, Code code, Type callback, int captured) {

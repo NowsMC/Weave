@@ -26,14 +26,14 @@ public final class VariableModifier {
     private VariableModifier() {
     }
 
-    public static void apply(TargetContext target, Handler handler, Code code, Method original) {
+    public static int apply(TargetContext target, Handler handler, Code code, Method original) {
         Type[] parameters = handler.method.getArgumentTypes();
         if (parameters.length != 1) {
             throw handler.error("handler must take and return the variable");
         }
         Type type = parameters[0];
         Modifiers.checkUnary(handler, code, type);
-        Annotations at = handler.annotation.nested("at");
+        Annotations at = handler.at();
         String kind = at.enumName("value", "");
         LocalCapture capture = new LocalCapture(type, handler.annotation);
         boolean store = kind.equals("STORE");
@@ -70,7 +70,6 @@ public final class VariableModifier {
         if (access) {
             points = Modifiers.ordinal(at.integer("ordinal", -1), points);
         }
-        handler.checkRequired(points.size());
         for (InstructionHandle point : points) {
             InstructionList block = new InstructionList();
             block.append(InstructionFactory.createLoad(type, slots.get(point)));
@@ -84,5 +83,6 @@ public final class VariableModifier {
                 code.insertBefore(point, block);
             }
         }
+        return points.size();
     }
 }

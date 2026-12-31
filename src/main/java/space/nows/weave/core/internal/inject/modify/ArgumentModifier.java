@@ -17,13 +17,12 @@ public final class ArgumentModifier {
     private ArgumentModifier() {
     }
 
-    public static void apply(TargetContext target, Handler handler, Code code) {
-        Annotations at = handler.annotation.nested("at");
+    public static int apply(TargetContext target, Handler handler, Code code) {
+        Annotations at = handler.at();
         if (!at.enumName("value", "").equals("INVOKE")) {
             throw handler.error("@ModifyArg needs @At INVOKE");
         }
         List<InstructionHandle> points = Points.find(target, code, at);
-        handler.checkRequired(points.size(), Points.describe(code, at, target.pool));
         for (InstructionHandle point : points) {
             InvokeInstruction invoke = (InvokeInstruction) point.getInstruction();
             Type[] arguments = invoke.getArgumentTypes(target.pool);
@@ -47,5 +46,6 @@ public final class ArgumentModifier {
             }
             code.insertBefore(point, block);
         }
+        return points.size();
     }
 }
