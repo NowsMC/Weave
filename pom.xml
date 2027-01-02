@@ -50,7 +50,7 @@
   <distributionManagement>
     <repository>
       <id>nows</id>
-      <name>Nows Maven Repository</name>
+      <name>Nows</name>
       <url>https://files.nows.space/maven/</url>
     </repository>
   </distributionManagement>
